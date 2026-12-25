@@ -1,0 +1,102 @@
+import type { Product, StockStatus } from '../types';
+
+/**
+ * Formats a numeric value in crisp Nigerian Naira (₦) with comma grouping.
+ */
+export function formatNGN(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  return `₦${safe.toLocaleString('en-NG')}`;
+}
+
+/**
+ * Compact NGN formatting for large KPI hero displays (e.g. ₦4.85M, ₦842K).
+ */
+export function formatCompactNGN(amount: number): string {
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? '-' : '';
+  if (abs >= 1_000_000_000) {
+    return `${sign}₦${(abs / 1_000_000_000).toFixed(2)}B`;
+  }
+  if (abs >= 1_000_000) {
+    return `${sign}₦${(abs / 1_000_000).toFixed(2)}M`;
+  }
+  if (abs >= 100_000) {
+    return `${sign}₦${Math.round(abs / 1_000).toLocaleString('en-NG')}K`;
+  }
+  return formatNGN(amount);
+}
+
+/**
+ * Splits total stock in pieces into { cartons, pieces }.
+ */
+export function splitStock(totalPieces: number, piecesPerCarton: number): {
+  cartons: number;
+  pieces: number;
+} {
+  const safePieces = Math.max(0, Math.floor(totalPieces));
+  const ppc = Math.max(1, Math.floor(piecesPerCarton));
+  return {
+    cartons: Math.floor(safePieces / ppc),
+    pieces: safePieces % ppc,
+  };
+}
+
+/**
+ * Formats stock in both cartons and loose pieces, e.g. "12 cartons, 6 pcs".
+ */
+export function formatStockDisplay(
+  totalPieces: number,
+  piecesPerCarton: number,
+  short = false
+): string {
+  const { cartons, pieces } = splitStock(totalPieces, piecesPerCarton);
+  if (short) {
+    return `${cartons} ctn, ${pieces} pcs`;
+  }
+  const cartonLabel = cartons === 1 ? 'carton' : 'cartons';
+  const pieceLabel = pieces === 1 ? 'pc' : 'pcs';
+  return `${cartons} ${cartonLabel}, ${pieces} ${pieceLabel}`;
+}
+
+/**
+ * Calculates inventory valuation for a single product in ₦:
+ * full cartons valued at carton_price + loose pieces valued at piece_price.
+ */
+export function getProductValuation(product: Product): number {
+  const { cartons, pieces } = splitStock(
+    product.current_stock_pieces,
+    product.pieces_per_carton
+  );
+  return cartons * product.carton_price + pieces * product.piece_price;
+}
+
+/**
+ * Determines stock health status based on current_stock_pieces and reorder_level_pieces.
+ */
+export function getStockStatus(product: Product): StockStatus {
+  if (product.current_stock_pieces <= 0) return 'out_of_stock';
+  if (product.current_stock_pieces <= product.reorder_level_pieces) return 'low_stock';
+  return 'in_stock';
+}
+
+/**
+ * Formats an ISO timestamp into a clean human-readable local date/time string.
+ */
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleString('en-NG', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function formatShortDate(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-NG', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
