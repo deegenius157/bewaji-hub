@@ -67,20 +67,20 @@ export function TopHeader({
   }, [products, searchQuery, activeTab]);
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-[#F4F5F7]/90 backdrop-blur-md">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
+    <header className="relative z-20 border-b border-slate-200/70 bg-[#F4F5F7] lg:sticky lg:top-0 lg:bg-[#F4F5F7]/90 lg:backdrop-blur-md">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3 px-4 py-3.5 sm:px-6 lg:flex-nowrap lg:px-8 lg:py-4">
         {/* Left: Mobile Menu Button + Page Title */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-xs hover:bg-slate-50 lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-xs hover:bg-slate-50 lg:hidden"
             aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-[#111315] sm:text-2xl">
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-extrabold tracking-tight text-[#111315] sm:text-2xl">
               {meta.title}
             </h1>
             <p className="hidden text-xs font-medium text-slate-500 sm:block">
@@ -89,78 +89,79 @@ export function TopHeader({
           </div>
         </div>
 
-        {/* Right: Product Search Bar + Alerts + Store Manager Greeting */}
-        <div className="flex flex-1 items-center justify-end gap-2.5 sm:gap-3.5">
-          {/* Search Input */}
-          <div className="relative w-full max-w-[260px] sm:max-w-[300px]">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setTimeout(() => setSearchFocused(false), 160)}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search products..."
-              className="w-full rounded-2xl border border-slate-200/90 bg-white py-2.5 pl-10 pr-8 text-sm text-slate-800 placeholder:text-slate-400 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition focus:border-[#2563EB] focus:outline-none focus:ring-4 focus:ring-blue-600/10"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => onSearchChange('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                aria-label="Clear search"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+        {/* Search Bar: full-width second row on mobile/narrow screens, inline on md+ */}
+        <div className="relative order-3 w-full md:order-2 md:ml-auto md:w-[250px] lg:w-[290px]">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setTimeout(() => setSearchFocused(false), 160)}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search products..."
+            className="w-full min-w-0 rounded-2xl border border-slate-200/90 bg-white py-2.5 pl-10 pr-8 text-sm text-slate-800 placeholder:text-slate-400 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition focus:border-[#2563EB] focus:outline-none focus:ring-4 focus:ring-blue-600/10"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              aria-label="Clear search"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
 
-            {/* Quick Search Dropdown when searching outside Inventory */}
-            {searchFocused && quickSearchMatches.length > 0 && (
-              <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-                <div className="border-b border-slate-100 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Matching Products
-                </div>
-                <div className="divide-y divide-slate-100">
-                  {quickSearchMatches.map((p) => {
-                    const status = getStockStatus(p);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onMouseDown={() => onJumpToInventory(p.name)}
-                        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition hover:bg-slate-50"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-bold text-slate-900">
-                            {p.name}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, true)} •{' '}
-                            {formatNGN(p.carton_price)}/ctn
-                          </div>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            status === 'out_of_stock'
-                              ? 'bg-rose-50 text-rose-600'
-                              : status === 'low_stock'
-                              ? 'bg-violet-50 text-violet-600'
-                              : 'bg-emerald-50 text-emerald-700'
-                          }`}
-                        >
-                          {status === 'out_of_stock'
-                            ? 'Out'
-                            : status === 'low_stock'
-                            ? 'Low'
-                            : 'In Stock'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+          {/* Quick Search Dropdown when searching outside Inventory */}
+          {searchFocused && quickSearchMatches.length > 0 && (
+            <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+              <div className="border-b border-slate-100 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Matching Products
               </div>
-            )}
-          </div>
+              <div className="divide-y divide-slate-100">
+                {quickSearchMatches.map((p) => {
+                  const status = getStockStatus(p);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onMouseDown={() => onJumpToInventory(p.name)}
+                      className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition hover:bg-slate-50"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold text-slate-900">
+                          {p.name}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, true)} •{' '}
+                          {formatNGN(p.carton_price)}/ctn
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          status === 'out_of_stock'
+                            ? 'bg-rose-50 text-rose-600'
+                            : status === 'low_stock'
+                            ? 'bg-violet-50 text-violet-600'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {status === 'out_of_stock'
+                          ? 'Out'
+                          : status === 'low_stock'
+                          ? 'Low'
+                          : 'In Stock'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Alerts + Store Manager Profile Pill */}
+        <div className="flex shrink-0 items-center gap-2.5 md:order-3 md:gap-3.5">
 
           {/* Alerts Popover Button */}
           <div className="relative">
@@ -184,7 +185,7 @@ export function TopHeader({
                   className="fixed inset-0 z-30"
                   onClick={() => setAlertsOpen(false)}
                 />
-                <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
                   <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                     <span className="text-xs font-bold text-slate-900">
                       Stock Alerts ({alertProducts.length})

@@ -571,7 +571,7 @@ export function RecordSaleView({
 
         {/* RIGHT COLUMN: Payment & Part-Payment Checkout Summary */}
         <div className="xl:col-span-4">
-          <div className="sticky top-24 rounded-3xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
+          <div className="rounded-3xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)] xl:sticky xl:top-24">
             <div className="flex items-center gap-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2563EB] text-[11px] font-extrabold text-white">
                 3
