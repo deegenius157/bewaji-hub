@@ -360,20 +360,12 @@ export function InventoryView({
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
                           <Package className="h-4 w-4" />
                         </div>
-                        <div>
-                          <div className="font-bold text-[#111315]">{p.name}</div>
-                          <div className="text-[11px] font-medium text-slate-400">
-                            {p.sku} • {p.category}
-                          </div>
-                        </div>
+                        <div className="font-bold text-[#111315]">{p.name}</div>
                       </div>
                     </td>
                     <td className="px-3 py-3.5">
                       <div className="text-xs font-bold text-[#111315] tabular-nums">
                         {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, false, p.unit)}
-                      </div>
-                      <div className="text-[11px] text-slate-400 tabular-nums">
-                        Reorder ≤ {p.reorder_level_pieces}
                       </div>
                     </td>
                     <td className="px-3 py-3.5 text-right text-xs font-bold text-[#111315] tabular-nums">
@@ -451,12 +443,7 @@ export function InventoryView({
                 className="rounded-2xl border border-slate-200/80 bg-[#F9FAFB] p-4"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-bold text-[#111315]">{p.name}</div>
-                    <div className="text-[11px] font-medium text-slate-500">
-                      {p.sku} • {p.category}
-                    </div>
-                  </div>
+                  <div className="text-sm font-bold text-[#111315]">{p.name}</div>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                       status === 'out_of_stock'
@@ -481,9 +468,6 @@ export function InventoryView({
                     </div>
                     <div className="mt-0.5 font-bold text-[#111315] tabular-nums">
                       {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, false, p.unit)}
-                    </div>
-                    <div className="text-[10px] text-slate-400 tabular-nums">
-                      Reorder ≤ {p.reorder_level_pieces}
                     </div>
                   </div>
                   <div className="text-right">
