@@ -13,6 +13,7 @@ import {
   formatStockDisplay,
   getProductValuation,
   getStockStatus,
+  getUnitShortLabel,
   splitStock,
 } from '../utils/format';
 
@@ -29,8 +30,10 @@ interface InventoryViewProps {
 const CATEGORIES: ProductCategory[] = [
   'Dairy & Beverages',
   'Noodles & Pasta',
-  'Cooking Oil',
+  'Snacks & Biscuits',
   'Sugar & Staples',
+  'Detergents & Care',
+  'Cooking Oil',
   'Drinks',
 ];
 
@@ -162,8 +165,8 @@ export function InventoryView({
       setFormError('Pieces per carton must be at least 1.');
       return;
     }
-    if (cartonPrice <= 0 || piecePrice <= 0) {
-      setFormError('Enter valid carton and piece prices in ₦.');
+    if (cartonPrice <= 0 || piecePrice < 0) {
+      setFormError('Enter a valid carton/pack price in ₦ (piece price can be 0).');
       return;
     }
 
@@ -376,11 +379,11 @@ export function InventoryView({
                       </div>
                     </td>
                     <td className="px-3 py-3.5 text-xs font-semibold text-slate-600 tabular-nums">
-                      {p.pieces_per_carton} pcs / ctn
+                      {p.pieces_per_carton} pcs / {getUnitShortLabel(p.unit)}
                     </td>
                     <td className="px-3 py-3.5">
                       <div className="text-xs font-bold text-[#111315] tabular-nums">
-                        {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton)}
+                        {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, false, p.unit)}
                       </div>
                       <div className="text-[11px] text-slate-400 tabular-nums">
                         {p.current_stock_pieces.toLocaleString('en-NG')} total pcs • Reorder ≤{' '}
@@ -389,6 +392,9 @@ export function InventoryView({
                     </td>
                     <td className="px-3 py-3.5 text-right text-xs font-bold text-[#111315] tabular-nums">
                       {formatNGN(p.carton_price)}
+                      <span className="ml-0.5 text-[10px] font-medium text-slate-400">
+                        /{getUnitShortLabel(p.unit)}
+                      </span>
                     </td>
                     <td className="px-3 py-3.5 text-right text-xs font-semibold text-slate-600 tabular-nums">
                       {formatNGN(p.piece_price)}
@@ -466,7 +472,7 @@ export function InventoryView({
                   <div>
                     <div className="text-sm font-bold text-[#111315]">{p.name}</div>
                     <div className="text-[11px] font-medium text-slate-500">
-                      {p.sku} • {p.pieces_per_carton} pcs / ctn
+                      {p.sku} • {p.pieces_per_carton} pcs / {getUnitShortLabel(p.unit)}
                     </div>
                   </div>
                   <span
@@ -492,7 +498,7 @@ export function InventoryView({
                       Current Stock
                     </div>
                     <div className="mt-0.5 font-bold text-[#111315] tabular-nums">
-                      {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton)}
+                      {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, false, p.unit)}
                     </div>
                   </div>
                   <div className="text-right">
@@ -500,7 +506,7 @@ export function InventoryView({
                       Wholesale Price
                     </div>
                     <div className="mt-0.5 font-bold text-[#111315] tabular-nums">
-                      {formatNGN(p.carton_price)}/ctn
+                      {formatNGN(p.carton_price)}/{getUnitShortLabel(p.unit)}
                     </div>
                     <div className="text-[10px] text-slate-500 tabular-nums">
                       {formatNGN(p.piece_price)}/pc
@@ -661,11 +667,11 @@ export function InventoryView({
                   </label>
                   <input
                     type="number"
-                    min={1}
+                    min={0}
                     required
                     value={form.piece_price}
                     onChange={(e) => setForm({ ...form, piece_price: e.target.value })}
-                    placeholder="850"
+                    placeholder="0"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
                   />
                 </div>
@@ -803,7 +809,9 @@ export function InventoryView({
               Current Stock:{' '}
               {formatStockDisplay(
                 restockTarget.current_stock_pieces,
-                restockTarget.pieces_per_carton
+                restockTarget.pieces_per_carton,
+                false,
+                restockTarget.unit
               )}
             </div>
 

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { PaymentMethod, Product, Retailer, SaleRecord } from '../types';
 import type { RecordSaleInput, RecordSaleResult } from '../hooks/useStore';
-import { formatNGN, formatStockDisplay } from '../utils/format';
+import { formatNGN, formatStockDisplay, getUnitShortLabel } from '../utils/format';
 
 interface RecordSaleViewProps {
   products: Product[];
@@ -457,7 +457,7 @@ export function RecordSaleView({
                           <span>Item #{idx + 1}</span>
                           {product && (
                             <span className="text-[10px] font-semibold text-slate-400">
-                              {product.pieces_per_carton} pcs/ctn
+                              {product.pieces_per_carton} pcs/{getUnitShortLabel(product.unit)}
                             </span>
                           )}
                         </label>
@@ -470,7 +470,7 @@ export function RecordSaleView({
                         >
                           {products.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name} ({formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, true)})
+                              {p.name} ({formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, true, p.unit)})
                             </option>
                           ))}
                         </select>
@@ -535,7 +535,7 @@ export function RecordSaleView({
                     {product && (
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 pt-2.5 text-[11px]">
                         <div className="font-medium text-slate-500 tabular-nums">
-                          Rates: <strong>{formatNGN(product.carton_price)}</strong>/ctn •{' '}
+                          Rates: <strong>{formatNGN(product.carton_price)}</strong>/{getUnitShortLabel(product.unit)} •{' '}
                           <strong>{formatNGN(product.piece_price)}</strong>/pc • Deducting{' '}
                           <strong className="text-slate-800">{totalPieces} pcs</strong>
                         </div>
@@ -552,12 +552,14 @@ export function RecordSaleView({
                             ? `Exceeds stock! Only ${formatStockDisplay(
                                 product.current_stock_pieces,
                                 product.pieces_per_carton,
-                                true
+                                true,
+                                product.unit
                               )} (${product.current_stock_pieces} pcs) left`
                             : `Available: ${formatStockDisplay(
                                 product.current_stock_pieces,
                                 product.pieces_per_carton,
-                                true
+                                true,
+                                product.unit
                               )}`}
                         </div>
                       </div>

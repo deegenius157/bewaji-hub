@@ -1,4 +1,4 @@
-import type { Product, StockStatus } from '../types';
+import type { Product, ProductUnit, StockStatus } from '../types';
 
 /**
  * Formats a numeric value in crisp Nigerian Naira (₦) with comma grouping.
@@ -42,20 +42,31 @@ export function splitStock(totalPieces: number, piecesPerCarton: number): {
 }
 
 /**
- * Formats stock in both cartons and loose pieces, e.g. "12 cartons, 6 pcs".
+ * Returns short unit suffix (e.g., "ctn", "pk", "bag").
+ */
+export function getUnitShortLabel(unit: ProductUnit = 'carton'): string {
+  if (unit === 'pack') return 'pk';
+  if (unit === 'bag') return 'bag';
+  return 'ctn';
+}
+
+/**
+ * Formats stock in primary units (cartons/packs/bags) and loose pieces, e.g. "100 cartons, 0 pcs".
  */
 export function formatStockDisplay(
   totalPieces: number,
   piecesPerCarton: number,
-  short = false
+  short = false,
+  unit: ProductUnit = 'carton'
 ): string {
   const { cartons, pieces } = splitStock(totalPieces, piecesPerCarton);
   if (short) {
-    return `${cartons} ctn, ${pieces} pcs`;
+    const shortUnit = getUnitShortLabel(unit);
+    return `${cartons} ${shortUnit}, ${pieces} pcs`;
   }
-  const cartonLabel = cartons === 1 ? 'carton' : 'cartons';
+  const unitLabel = cartons === 1 ? unit : `${unit}s`;
   const pieceLabel = pieces === 1 ? 'pc' : 'pcs';
-  return `${cartons} ${cartonLabel}, ${pieces} ${pieceLabel}`;
+  return `${cartons} ${unitLabel}, ${pieces} ${pieceLabel}`;
 }
 
 /**

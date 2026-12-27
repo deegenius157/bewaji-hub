@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Bell, Menu, Search, AlertTriangle, PackageX, X } from 'lucide-react';
 import type { NavTab, Product } from '../types';
-import { formatNGN, formatStockDisplay, getStockStatus } from '../utils/format';
+import { formatNGN, formatStockDisplay, getStockStatus, getUnitShortLabel } from '../utils/format';
 
 interface TopHeaderProps {
   activeTab: NavTab;
@@ -133,8 +133,8 @@ export function TopHeader({
                           {p.name}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, true)} •{' '}
-                          {formatNGN(p.carton_price)}/ctn
+                          {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, true, p.unit)} •{' '}
+                          {formatNGN(p.carton_price)}/{getUnitShortLabel(p.unit)}
                         </div>
                       </div>
                       <span
@@ -237,7 +237,8 @@ export function TopHeader({
                                   : `Low stock: ${formatStockDisplay(
                                       p.current_stock_pieces,
                                       p.pieces_per_carton,
-                                      true
+                                      true,
+                                      p.unit
                                     )}`}
                               </div>
                             </div>

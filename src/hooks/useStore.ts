@@ -11,10 +11,14 @@ import type {
 } from '../types';
 import { formatStockDisplay, getProductValuation, getStockStatus } from '../utils/format';
 
-const STORAGE_KEY = 'provisionflow_ng_wholesale_demo_v1';
+const STORAGE_KEY = 'bewaji_hub_wholesale_v2';
+const LEGACY_STORAGE_KEYS = ['provisionflow_ng_wholesale_demo_v1'];
 
 function loadInitialState(): StoreState {
   try {
+    for (const legacyKey of LEGACY_STORAGE_KEYS) {
+      localStorage.removeItem(legacyKey);
+    }
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createSeedData();
     const parsed = JSON.parse(raw) as Partial<StoreState>;
@@ -158,7 +162,9 @@ export function useStore() {
             ok: false,
             error: `Insufficient stock for ${product.name}. Available: ${formatStockDisplay(
               product.current_stock_pieces,
-              product.pieces_per_carton
+              product.pieces_per_carton,
+              false,
+              product.unit
             )} (${product.current_stock_pieces} pcs).`,
           };
         }
@@ -185,7 +191,7 @@ export function useStore() {
       const nextReceiptNum = 1001 + state.sales.length;
       const sale: SaleRecord = {
         id: `sale-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        receipt_no: `PF-${nextReceiptNum}`,
+        receipt_no: `BH-${nextReceiptNum}`,
         retailer_id: retailer.id,
         retailer_name: retailer.name,
         items: builtItems,

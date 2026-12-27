@@ -3,9 +3,13 @@ export type NavTab = 'dashboard' | 'inventory' | 'record-sale' | 'retailers';
 export type ProductCategory =
   | 'Dairy & Beverages'
   | 'Noodles & Pasta'
-  | 'Cooking Oil'
+  | 'Snacks & Biscuits'
   | 'Sugar & Staples'
+  | 'Detergents & Care'
+  | 'Cooking Oil'
   | 'Drinks';
+
+export type ProductUnit = 'carton' | 'pack' | 'bag';
 
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
 
@@ -14,6 +18,7 @@ export interface Product {
   name: string;
   sku: string;
   category: ProductCategory;
+  unit?: ProductUnit;
   pieces_per_carton: number;
   carton_price: number;
   piece_price: number;

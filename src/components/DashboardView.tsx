@@ -23,6 +23,7 @@ import {
   formatNGN,
   formatStockDisplay,
   getStockStatus,
+  getUnitShortLabel,
 } from '../utils/format';
 
 interface DashboardMetrics {
@@ -531,7 +532,9 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                           <span>
                             {formatStockDisplay(
                               product.current_stock_pieces,
-                              product.pieces_per_carton
+                              product.pieces_per_carton,
+                              false,
+                              product.unit
                             )}
                           </span>
                           <span
@@ -556,7 +559,10 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                     <div className="shrink-0 text-right tabular-nums">
                       <div className="text-xs font-extrabold text-[#111315] sm:text-sm">
                         {formatNGN(product.carton_price)}
-                        <span className="text-[10px] font-medium text-slate-400"> /ctn</span>
+                        <span className="text-[10px] font-medium text-slate-400">
+                          {' '}
+                          /{getUnitShortLabel(product.unit)}
+                        </span>
                       </div>
                       <div className="mt-0.5 text-[11px] font-medium text-slate-500">
                         {formatNGN(product.piece_price)}/pc • {soldOrders}{' '}
