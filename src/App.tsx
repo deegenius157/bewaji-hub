@@ -53,7 +53,7 @@ export function App() {
     setInventoryInitialFilter('all');
     setSaleRetailerId(undefined);
     setRetailerLedgerId(undefined);
-    showToast('Bewaji Hub demo data restored to default wholesale stock & sales.');
+    showToast('Zaib demo data restored to default wholesale stock & sales.');
   };
 
   return (
@@ -180,7 +180,7 @@ export function App() {
               Reset Demo Data?
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-              This will restore the default Bewaji Hub wholesale provision inventory,
+              This will restore the default Zaib wholesale provision inventory,
               retailers, credit balances, and sample sales in your browser&apos;s
               localStorage.
             </p>

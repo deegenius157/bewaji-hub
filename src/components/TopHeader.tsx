@@ -15,7 +15,7 @@ interface TopHeaderProps {
 const PAGE_TITLES: Record<NavTab, { title: string; subtitle: string }> = {
   dashboard: {
     title: 'My Dashboard',
-    subtitle: 'Bewaji Hub live wholesale stock, revenue & retailer credit overview',
+    subtitle: 'Zaib live wholesale stock, revenue & retailer credit overview',
   },
   inventory: {
     title: 'Inventory',
@@ -255,14 +255,14 @@ export function TopHeader({
           {/* Store Manager Profile Pill */}
           <div className="hidden items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white py-1.5 pl-1.5 pr-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] md:flex">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#111315] text-xs font-bold text-white">
-              AB
+              Z
             </div>
             <div className="leading-tight">
               <div className="text-xs font-bold text-[#111315]">
-                Hey, Alhaji Bewaji
+                Zaib Store
               </div>
               <div className="text-[11px] font-medium text-slate-500">
-                Bewaji Hub • Store Manager
+                Wholesale Provision Store
               </div>
             </div>
           </div>

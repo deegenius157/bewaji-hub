@@ -1,4 +1,4 @@
-# Bewaji Hub — Nigerian Wholesale Provision Stock & Sales Demo
+# Zaib — Wholesale Provision Store
 
 A responsive frontend Stock & Sales Dashboard built with **React**, **Vite**, **Tailwind CSS**, and **Recharts**, persisted entirely in `localStorage`.
 

@@ -51,11 +51,11 @@ export function Sidebar({
       <div className="flex items-center justify-between px-6 pt-7 pb-6">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] shadow-lg shadow-blue-600/30">
-            <span className="text-sm font-extrabold tracking-tight text-white">BH</span>
+            <span className="text-lg font-extrabold tracking-tight text-white">Z</span>
           </div>
           <div>
             <div className="text-[17px] font-bold tracking-tight text-white leading-tight">
-              Bewaji Hub
+              Zaib
             </div>
             <div className="text-[11px] font-medium text-zinc-400">
               Wholesale Provision Store
@@ -125,7 +125,7 @@ export function Sidebar({
             <Zap className="h-4.5 w-4.5 text-white" />
           </div>
           <div className="mt-3 text-sm font-bold leading-snug text-white">
-            Bewaji Hub Counter
+            Zaib Counter
           </div>
           <p className="mt-1 text-xs leading-relaxed text-blue-100/90">
             Bill cartons, packs &amp; bags with instant stock deduction and credit tracking.
