@@ -19,7 +19,7 @@ const PAGE_TITLES: Record<NavTab, { title: string; subtitle: string }> = {
   },
   inventory: {
     title: 'Inventory',
-    subtitle: 'Manage cartons, loose pieces, wholesale prices & reorder levels',
+    subtitle: 'Manage cartons, packs & bags, wholesale prices & reorder levels',
   },
   'record-sale': {
     title: 'Record Sale',

@@ -7,12 +7,13 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { Product, ProductCategory } from '../types';
+import type { Product, ProductCategory, ProductUnit } from '../types';
 import {
   formatNGN,
   formatStockDisplay,
   getProductValuation,
   getStockStatus,
+  getUnitLabel,
   getUnitShortLabel,
   splitStock,
 } from '../utils/format';
@@ -37,18 +38,22 @@ const CATEGORIES: ProductCategory[] = [
   'Drinks',
 ];
 
+const UNITS: Array<{ value: ProductUnit; label: string }> = [
+  { value: 'carton', label: 'Carton' },
+  { value: 'pack', label: 'Pack' },
+  { value: 'bag', label: 'Bag' },
+];
+
 const ACCENTS: Product['accent'][] = ['blue', 'amber', 'emerald', 'violet', 'rose', 'cyan'];
 
 interface ProductFormState {
   name: string;
   sku: string;
   category: ProductCategory;
-  pieces_per_carton: string;
-  carton_price: string;
-  piece_price: string;
-  stock_cartons: string;
-  stock_pieces: string;
-  reorder_level_pieces: string;
+  unit: ProductUnit;
+  wholesale_price: string;
+  quantity: string;
+  reorder_level: string;
   accent: Product['accent'];
 }
 
@@ -56,12 +61,10 @@ const EMPTY_FORM: ProductFormState = {
   name: '',
   sku: '',
   category: 'Dairy & Beverages',
-  pieces_per_carton: '24',
-  carton_price: '',
-  piece_price: '',
-  stock_cartons: '5',
-  stock_pieces: '0',
-  reorder_level_pieces: '48',
+  unit: 'carton',
+  wholesale_price: '',
+  quantity: '5',
+  reorder_level: '3',
   accent: 'blue',
 };
 
@@ -87,8 +90,7 @@ export function InventoryView({
   const [formError, setFormError] = useState('');
 
   const [restockTarget, setRestockTarget] = useState<Product | null>(null);
-  const [restockCartons, setRestockCartons] = useState('5');
-  const [restockLoose, setRestockLoose] = useState('0');
+  const [restockQty, setRestockQty] = useState('5');
 
   const counts = useMemo(() => {
     let in_stock = 0;
@@ -126,7 +128,7 @@ export function InventoryView({
   };
 
   const openEditModal = (product: Product) => {
-    const { cartons, pieces } = splitStock(
+    const { cartons } = splitStock(
       product.current_stock_pieces,
       product.pieces_per_carton
     );
@@ -135,12 +137,10 @@ export function InventoryView({
       name: product.name,
       sku: product.sku,
       category: product.category,
-      pieces_per_carton: String(product.pieces_per_carton),
-      carton_price: String(product.carton_price),
-      piece_price: String(product.piece_price),
-      stock_cartons: String(cartons),
-      stock_pieces: String(pieces),
-      reorder_level_pieces: String(product.reorder_level_pieces),
+      unit: product.unit ?? 'carton',
+      wholesale_price: String(product.carton_price),
+      quantity: String(cartons),
+      reorder_level: String(product.reorder_level_pieces),
       accent: product.accent,
     });
     setFormError('');
@@ -150,27 +150,19 @@ export function InventoryView({
   const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
     const name = form.name.trim();
-    const ppc = Math.max(1, parseInt(form.pieces_per_carton, 10) || 0);
-    const cartonPrice = Math.max(0, parseInt(form.carton_price, 10) || 0);
-    const piecePrice = Math.max(0, parseInt(form.piece_price, 10) || 0);
-    const cartons = Math.max(0, parseInt(form.stock_cartons, 10) || 0);
-    const loose = Math.max(0, parseInt(form.stock_pieces, 10) || 0);
-    const reorder = Math.max(0, parseInt(form.reorder_level_pieces, 10) || 0);
+    const wholesalePrice = Math.max(0, parseInt(form.wholesale_price, 10) || 0);
+    const quantity = Math.max(0, parseInt(form.quantity, 10) || 0);
+    const reorder = Math.max(0, parseInt(form.reorder_level, 10) || 0);
 
     if (!name) {
       setFormError('Product name is required.');
       return;
     }
-    if (ppc <= 0) {
-      setFormError('Pieces per carton must be at least 1.');
-      return;
-    }
-    if (cartonPrice <= 0 || piecePrice < 0) {
-      setFormError('Enter a valid carton/pack price in ₦ (piece price can be 0).');
+    if (wholesalePrice <= 0) {
+      setFormError(`Enter a valid wholesale price per ${form.unit} in ₦.`);
       return;
     }
 
-    const totalPieces = cartons * ppc + loose;
     const sku =
       form.sku.trim() ||
       name
@@ -187,10 +179,11 @@ export function InventoryView({
         name,
         sku,
         category: form.category,
-        pieces_per_carton: ppc,
-        carton_price: cartonPrice,
-        piece_price: piecePrice,
-        current_stock_pieces: totalPieces,
+        unit: form.unit,
+        pieces_per_carton: 1,
+        carton_price: wholesalePrice,
+        piece_price: 0,
+        current_stock_pieces: quantity,
         reorder_level_pieces: reorder,
         accent: form.accent,
       });
@@ -199,10 +192,11 @@ export function InventoryView({
         name,
         sku,
         category: form.category,
-        pieces_per_carton: ppc,
-        carton_price: cartonPrice,
-        piece_price: piecePrice,
-        current_stock_pieces: totalPieces,
+        unit: form.unit,
+        pieces_per_carton: 1,
+        carton_price: wholesalePrice,
+        piece_price: 0,
+        current_stock_pieces: quantity,
         reorder_level_pieces: reorder,
         accent: form.accent,
       });
@@ -214,11 +208,9 @@ export function InventoryView({
   const handleConfirmRestock = (e: React.FormEvent) => {
     e.preventDefault();
     if (!restockTarget) return;
-    const c = Math.max(0, parseInt(restockCartons, 10) || 0);
-    const p = Math.max(0, parseInt(restockLoose, 10) || 0);
-    const addPieces = c * restockTarget.pieces_per_carton + p;
-    if (addPieces > 0) {
-      onRestockProduct(restockTarget.id, addPieces);
+    const qty = Math.max(0, parseInt(restockQty, 10) || 0);
+    if (qty > 0) {
+      onRestockProduct(restockTarget.id, qty);
     }
     setRestockTarget(null);
   };
@@ -351,10 +343,8 @@ export function InventoryView({
             <thead>
               <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <th className="pb-3 pr-4">Product</th>
-                <th className="pb-3 px-3">Pack Size</th>
-                <th className="pb-3 px-3">Stock (Cartons &amp; Pcs)</th>
-                <th className="pb-3 px-3 text-right">Carton Price</th>
-                <th className="pb-3 px-3 text-right">Piece Price</th>
+                <th className="pb-3 px-3">Stock</th>
+                <th className="pb-3 px-3 text-right">Wholesale Price</th>
                 <th className="pb-3 px-3 text-right">Stock Value</th>
                 <th className="pb-3 px-3">Status</th>
                 <th className="pb-3 pl-3 text-right">Actions</th>
@@ -378,16 +368,12 @@ export function InventoryView({
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3.5 text-xs font-semibold text-slate-600 tabular-nums">
-                      {p.pieces_per_carton} pcs / {getUnitShortLabel(p.unit)}
-                    </td>
                     <td className="px-3 py-3.5">
                       <div className="text-xs font-bold text-[#111315] tabular-nums">
                         {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, false, p.unit)}
                       </div>
                       <div className="text-[11px] text-slate-400 tabular-nums">
-                        {p.current_stock_pieces.toLocaleString('en-NG')} total pcs • Reorder ≤{' '}
-                        {p.reorder_level_pieces}
+                        Reorder ≤ {p.reorder_level_pieces}
                       </div>
                     </td>
                     <td className="px-3 py-3.5 text-right text-xs font-bold text-[#111315] tabular-nums">
@@ -395,9 +381,6 @@ export function InventoryView({
                       <span className="ml-0.5 text-[10px] font-medium text-slate-400">
                         /{getUnitShortLabel(p.unit)}
                       </span>
-                    </td>
-                    <td className="px-3 py-3.5 text-right text-xs font-semibold text-slate-600 tabular-nums">
-                      {formatNGN(p.piece_price)}
                     </td>
                     <td className="px-3 py-3.5 text-right text-xs font-bold text-[#2563EB] tabular-nums">
                       {formatNGN(getProductValuation(p))}
@@ -425,8 +408,7 @@ export function InventoryView({
                           type="button"
                           onClick={() => {
                             setRestockTarget(p);
-                            setRestockCartons('5');
-                            setRestockLoose('0');
+                            setRestockQty('5');
                           }}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                           title="Restock product"
@@ -450,7 +432,7 @@ export function InventoryView({
               })}
               {filteredProducts.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-xs font-medium text-slate-500">
+                  <td colSpan={6} className="py-12 text-center text-xs font-medium text-slate-500">
                     No products match your search or filter.
                   </td>
                 </tr>
@@ -472,7 +454,7 @@ export function InventoryView({
                   <div>
                     <div className="text-sm font-bold text-[#111315]">{p.name}</div>
                     <div className="text-[11px] font-medium text-slate-500">
-                      {p.sku} • {p.pieces_per_carton} pcs / {getUnitShortLabel(p.unit)}
+                      {p.sku} • {p.category}
                     </div>
                   </div>
                   <span
@@ -500,6 +482,9 @@ export function InventoryView({
                     <div className="mt-0.5 font-bold text-[#111315] tabular-nums">
                       {formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, false, p.unit)}
                     </div>
+                    <div className="text-[10px] text-slate-400 tabular-nums">
+                      Reorder ≤ {p.reorder_level_pieces}
+                    </div>
                   </div>
                   <div className="text-right">
                     <div className="text-[10px] font-semibold uppercase text-slate-400">
@@ -507,9 +492,6 @@ export function InventoryView({
                     </div>
                     <div className="mt-0.5 font-bold text-[#111315] tabular-nums">
                       {formatNGN(p.carton_price)}/{getUnitShortLabel(p.unit)}
-                    </div>
-                    <div className="text-[10px] text-slate-500 tabular-nums">
-                      {formatNGN(p.piece_price)}/pc
                     </div>
                   </div>
                 </div>
@@ -523,8 +505,7 @@ export function InventoryView({
                       type="button"
                       onClick={() => {
                         setRestockTarget(p);
-                        setRestockCartons('5');
-                        setRestockLoose('0');
+                        setRestockQty('5');
                       }}
                       className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200"
                     >
@@ -564,7 +545,7 @@ export function InventoryView({
                   {editingProduct ? 'Edit Wholesale Product' : 'Add New Product'}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Configure pack size, carton &amp; loose piece pricing in ₦.
+                  Configure unit type (carton/pack/bag), quantity &amp; wholesale price in ₦.
                 </p>
               </div>
               <button
@@ -631,48 +612,37 @@ export function InventoryView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Pcs / Carton
+                    Unit Type
                   </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={form.pieces_per_carton}
+                  <select
+                    value={form.unit}
                     onChange={(e) =>
-                      setForm({ ...form, pieces_per_carton: e.target.value })
+                      setForm({ ...form, unit: e.target.value as ProductUnit })
                     }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
-                  />
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium focus:border-[#2563EB] focus:outline-none"
+                  >
+                    {UNITS.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Carton Price (₦)
+                    Wholesale Price (₦ / {form.unit})
                   </label>
                   <input
                     type="number"
                     min={1}
                     required
-                    value={form.carton_price}
-                    onChange={(e) => setForm({ ...form, carton_price: e.target.value })}
-                    placeholder="38400"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Piece Price (₦)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={form.piece_price}
-                    onChange={(e) => setForm({ ...form, piece_price: e.target.value })}
-                    placeholder="0"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
+                    value={form.wholesale_price}
+                    onChange={(e) => setForm({ ...form, wholesale_price: e.target.value })}
+                    placeholder="e.g. 7700"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
                   />
                 </div>
               </div>
@@ -681,53 +651,33 @@ export function InventoryView({
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   Stock Quantity &amp; Reorder Alert
                 </div>
-                <div className="mt-2.5 grid grid-cols-3 gap-3">
+                <div className="mt-2.5 grid grid-cols-2 gap-3">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Cartons
+                      Quantity ({getUnitLabel(form.unit, 2)})
                     </label>
                     <input
                       type="number"
                       min={0}
-                      value={form.stock_cartons}
-                      onChange={(e) => setForm({ ...form, stock_cartons: e.target.value })}
+                      value={form.quantity}
+                      onChange={(e) => setForm({ ...form, quantity: e.target.value })}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Loose Pcs
+                      Reorder Level ({getUnitLabel(form.unit, 2)})
                     </label>
                     <input
                       type="number"
                       min={0}
-                      value={form.stock_pieces}
-                      onChange={(e) => setForm({ ...form, stock_pieces: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Reorder (pcs)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={form.reorder_level_pieces}
+                      value={form.reorder_level}
                       onChange={(e) =>
-                        setForm({ ...form, reorder_level_pieces: e.target.value })
+                        setForm({ ...form, reorder_level: e.target.value })
                       }
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
                     />
                   </div>
-                </div>
-                <div className="mt-2 text-[11px] font-semibold text-slate-600 tabular-nums">
-                  Total pieces:{' '}
-                  {(Math.max(0, parseInt(form.stock_cartons, 10) || 0) *
-                    Math.max(1, parseInt(form.pieces_per_carton, 10) || 1) +
-                    Math.max(0, parseInt(form.stock_pieces, 10) || 0)
-                  ).toLocaleString('en-NG')}{' '}
-                  pcs
                 </div>
               </div>
 
@@ -803,7 +753,7 @@ export function InventoryView({
               </button>
             </div>
             <p className="mt-1 text-xs font-medium text-slate-500">
-              {restockTarget.name} ({restockTarget.pieces_per_carton} pcs / carton)
+              {restockTarget.name}
             </p>
             <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
               Current Stock:{' '}
@@ -816,31 +766,18 @@ export function InventoryView({
             </div>
 
             <form onSubmit={handleConfirmRestock} className="mt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Add Cartons
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={restockCartons}
-                    onChange={(e) => setRestockCartons(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Add Loose Pcs
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={restockLoose}
-                    onChange={(e) => setRestockLoose(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
-                  />
-                </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Add {getUnitLabel(restockTarget.unit, 2)}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={restockQty}
+                  onChange={(e) => setRestockQty(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
+                />
               </div>
               <div className="flex justify-end gap-2">
                 <button

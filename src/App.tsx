@@ -106,9 +106,12 @@ export function App() {
                 store.updateProduct(id, updates);
                 showToast('Product details updated.');
               }}
-              onRestockProduct={(id, addPieces) => {
-                store.restockProduct(id, addPieces);
-                showToast(`Restocked +${addPieces} pcs successfully.`);
+              onRestockProduct={(id, addQty) => {
+                const target = store.products.find((p) => p.id === id);
+                store.restockProduct(id, addQty);
+                const unit = target?.unit ?? 'carton';
+                const label = addQty === 1 ? unit : `${unit}s`;
+                showToast(`Restocked +${addQty} ${label} successfully.`);
               }}
             />
           )}
@@ -138,6 +141,7 @@ export function App() {
             <RetailersView
               key={retailerLedgerId ?? 'all-retailers'}
               retailers={store.retailers}
+              products={store.products}
               sales={store.sales}
               debtPayments={store.debtPayments}
               initialRetailerId={retailerLedgerId}

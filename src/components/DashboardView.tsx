@@ -85,6 +85,14 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
     [metrics.dailySales]
   );
 
+  const productUnitMap = useMemo(() => {
+    const map = new Map<string, Product['unit']>();
+    for (const entry of metrics.topProducts) {
+      map.set(entry.product.id, entry.product.unit);
+    }
+    return map;
+  }, [metrics.topProducts]);
+
   const displayedRetailers = useMemo(() => {
     if (retailerFilter === 'owing') {
       return [...metrics.topRetailers]
@@ -304,7 +312,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
               </svg>
             </div>
             <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-blue-100">
-              <span>Live stock value (cartons + loose pcs)</span>
+              <span>Live stock value (cartons, packs &amp; bags)</span>
               <button
                 type="button"
                 onClick={() => onNavigate('inventory')}
@@ -565,8 +573,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                         </span>
                       </div>
                       <div className="mt-0.5 text-[11px] font-medium text-slate-500">
-                        {formatNGN(product.piece_price)}/pc • {soldOrders}{' '}
-                        {soldOrders === 1 ? 'order' : 'orders'}
+                        {soldOrders} {soldOrders === 1 ? 'order' : 'orders'}
                       </div>
                     </div>
                   </div>
@@ -794,24 +801,25 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                     </span>
                   </div>
                   <div className="mt-2 space-y-1">
-                    {sale.items.map((item, idx) => (
-                      <div
-                        key={`${sale.id}-${idx}`}
-                        className="flex items-center justify-between text-xs text-slate-600"
-                      >
-                        <span>
-                          {item.product_name} —{' '}
-                          <span className="font-semibold text-slate-800">
-                            {item.cartons > 0 ? `${item.cartons} ctn` : ''}
-                            {item.cartons > 0 && item.pieces > 0 ? ', ' : ''}
-                            {item.pieces > 0 ? `${item.pieces} pcs` : ''}
+                    {sale.items.map((item, idx) => {
+                      const unit = item.unit ?? productUnitMap.get(item.product_id) ?? 'carton';
+                      return (
+                        <div
+                          key={`${sale.id}-${idx}`}
+                          className="flex items-center justify-between text-xs text-slate-600"
+                        >
+                          <span>
+                            {item.product_name} —{' '}
+                            <span className="font-semibold text-slate-800">
+                              {formatStockDisplay(item.cartons, 1, true, unit)}
+                            </span>
                           </span>
-                        </span>
-                        <span className="font-semibold tabular-nums">
-                          {formatNGN(item.line_total)}
-                        </span>
-                      </div>
-                    ))}
+                          <span className="font-semibold tabular-nums">
+                            {formatNGN(item.line_total)}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F4F5F7] px-3 py-2 text-xs">
                     <div className="flex items-center gap-2">

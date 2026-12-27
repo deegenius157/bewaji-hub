@@ -128,7 +128,7 @@ export function Sidebar({
             Bewaji Hub Counter
           </div>
           <p className="mt-1 text-xs leading-relaxed text-blue-100/90">
-            Bill cartons &amp; loose pieces with instant stock deduction and credit tracking.
+            Bill cartons, packs &amp; bags with instant stock deduction and credit tracking.
           </p>
           <button
             type="button"

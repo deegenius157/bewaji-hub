@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { PaymentMethod, Product, Retailer, SaleRecord } from '../types';
 import type { RecordSaleInput, RecordSaleResult } from '../hooks/useStore';
-import { formatNGN, formatStockDisplay, getUnitShortLabel } from '../utils/format';
+import { formatNGN, formatStockDisplay, getUnitLabel, getUnitShortLabel } from '../utils/format';
 
 interface RecordSaleViewProps {
   products: Product[];
@@ -28,16 +28,14 @@ interface RecordSaleViewProps {
 interface DraftLine {
   uid: string;
   product_id: string;
-  cartons: string;
-  pieces: string;
+  quantity: string;
 }
 
 function makeLine(defaultProductId = ''): DraftLine {
   return {
     uid: `line-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     product_id: defaultProductId,
-    cartons: '1',
-    pieces: '0',
+    quantity: '1',
   };
 }
 
@@ -98,12 +96,9 @@ export function RecordSaleView({
 
     const preliminaries = lines.map((line) => {
       const product = productMap.get(line.product_id) ?? null;
-      const cartons = Math.max(0, parseInt(line.cartons, 10) || 0);
-      const pieces = Math.max(0, parseInt(line.pieces, 10) || 0);
-      const totalPieces = product ? cartons * product.pieces_per_carton + pieces : 0;
-      const lineTotal = product
-        ? cartons * product.carton_price + pieces * product.piece_price
-        : 0;
+      const cartons = Math.max(0, parseInt(line.quantity, 10) || 0);
+      const totalPieces = product ? cartons * product.pieces_per_carton : 0;
+      const lineTotal = product ? cartons * product.carton_price : 0;
 
       if (product && totalPieces > 0) {
         requestedTotals.set(
@@ -112,7 +107,7 @@ export function RecordSaleView({
         );
       }
 
-      return { line, product, cartons, pieces, totalPieces, lineTotal };
+      return { line, product, cartons, totalPieces, lineTotal };
     });
 
     return preliminaries.map((item) => {
@@ -227,11 +222,11 @@ export function RecordSaleView({
       .map((d) => ({
         product_id: d.product!.id,
         cartons: d.cartons,
-        pieces: d.pieces,
+        pieces: 0,
       }));
 
     if (!validItems.length) {
-      setSubmitError('Enter cartons or loose pieces for at least one product.');
+      setSubmitError('Enter a quantity for at least one product.');
       return;
     }
 
@@ -424,7 +419,7 @@ export function RecordSaleView({
                   2
                 </span>
                 <h2 className="text-sm font-bold text-[#111315]">
-                  Wholesale Order Items (Cartons &amp; Loose Pieces)
+                  Wholesale Order Items (Cartons, Packs &amp; Bags)
                 </h2>
               </div>
               <button
@@ -439,7 +434,7 @@ export function RecordSaleView({
 
             <div className="mt-4 space-y-3.5">
               {lineDetails.map((detail, idx) => {
-                const { line, product, totalPieces, lineTotal, exceedsStock, isOutOfStock } =
+                const { line, product, cartons, lineTotal, exceedsStock, isOutOfStock } =
                   detail;
                 return (
                   <div
@@ -452,14 +447,9 @@ export function RecordSaleView({
                   >
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
                       {/* Product Selector */}
-                      <div className="md:col-span-5">
+                      <div className="md:col-span-6">
                         <label className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-600">
                           <span>Item #{idx + 1}</span>
-                          {product && (
-                            <span className="text-[10px] font-semibold text-slate-400">
-                              {product.pieces_per_carton} pcs/{getUnitShortLabel(product.unit)}
-                            </span>
-                          )}
                         </label>
                         <select
                           value={line.product_id}
@@ -476,36 +466,20 @@ export function RecordSaleView({
                         </select>
                       </div>
 
-                      {/* Cartons Input */}
-                      <div className="grid grid-cols-2 gap-2.5 md:col-span-4">
-                        <div>
-                          <label className="mb-1 block text-[11px] font-bold text-slate-600">
-                            Cartons
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={line.cartons}
-                            onChange={(e) =>
-                              updateLine(line.uid, { cartons: e.target.value })
-                            }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-extrabold text-[#111315] tabular-nums focus:border-[#2563EB] focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-[11px] font-bold text-slate-600">
-                            Loose Pcs
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={line.pieces}
-                            onChange={(e) =>
-                              updateLine(line.uid, { pieces: e.target.value })
-                            }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-extrabold text-[#111315] tabular-nums focus:border-[#2563EB] focus:outline-none"
-                          />
-                        </div>
+                      {/* Wholesale Unit Quantity Input */}
+                      <div className="md:col-span-3">
+                        <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                          {getUnitLabel(product?.unit, 2)}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={line.quantity}
+                          onChange={(e) =>
+                            updateLine(line.uid, { quantity: e.target.value })
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-extrabold text-[#111315] tabular-nums focus:border-[#2563EB] focus:outline-none"
+                        />
                       </div>
 
                       {/* Line Total + Delete */}
@@ -535,9 +509,10 @@ export function RecordSaleView({
                     {product && (
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 pt-2.5 text-[11px]">
                         <div className="font-medium text-slate-500 tabular-nums">
-                          Rates: <strong>{formatNGN(product.carton_price)}</strong>/{getUnitShortLabel(product.unit)} •{' '}
-                          <strong>{formatNGN(product.piece_price)}</strong>/pc • Deducting{' '}
-                          <strong className="text-slate-800">{totalPieces} pcs</strong>
+                          Rate: <strong>{formatNGN(product.carton_price)}</strong>/{getUnitShortLabel(product.unit)} • Deducting{' '}
+                          <strong className="text-slate-800">
+                            {cartons} {getUnitShortLabel(product.unit)}
+                          </strong>
                         </div>
                         <div
                           className={`font-bold tabular-nums ${
@@ -547,18 +522,18 @@ export function RecordSaleView({
                           }`}
                         >
                           {isOutOfStock
-                            ? 'Out of stock (0 pcs available)'
+                            ? 'Out of stock (0 available)'
                             : exceedsStock
                             ? `Exceeds stock! Only ${formatStockDisplay(
                                 product.current_stock_pieces,
                                 product.pieces_per_carton,
-                                true,
+                                false,
                                 product.unit
-                              )} (${product.current_stock_pieces} pcs) left`
+                              )} left`
                             : `Available: ${formatStockDisplay(
                                 product.current_stock_pieces,
                                 product.pieces_per_carton,
-                                true,
+                                false,
                                 product.unit
                               )}`}
                         </div>
@@ -593,8 +568,8 @@ export function RecordSaleView({
                 {formatNGN(grandTotal)}
               </div>
               <div className="mt-1 text-[11px] text-zinc-400">
-                {lineDetails.filter((d) => d.totalPieces > 0).length} item(s) •{' '}
-                {lineDetails.reduce((s, d) => s + d.totalPieces, 0)} total pcs
+                {lineDetails.filter((d) => d.cartons > 0).length} item(s) •{' '}
+                {lineDetails.reduce((s, d) => s + d.cartons, 0)} total unit(s)
               </div>
             </div>
 

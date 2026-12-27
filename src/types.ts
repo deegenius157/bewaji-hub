@@ -41,6 +41,7 @@ export interface Retailer {
 export interface SaleLineItem {
   product_id: string;
   product_name: string;
+  unit?: ProductUnit;
   pieces_per_carton: number;
   cartons: number;
   pieces: number;

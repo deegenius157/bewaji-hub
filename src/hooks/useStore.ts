@@ -152,7 +152,7 @@ export function useStore() {
         if (total_pieces <= 0) {
           return {
             ok: false,
-            error: `Enter a quantity of cartons or pieces for ${product.name}.`,
+            error: `Enter a quantity for ${product.name}.`,
           };
         }
         const prevReq = requestedByProduct.get(product.id) ?? 0;
@@ -165,7 +165,7 @@ export function useStore() {
               product.pieces_per_carton,
               false,
               product.unit
-            )} (${product.current_stock_pieces} pcs).`,
+            )}.`,
           };
         }
         requestedByProduct.set(product.id, cumulative);
@@ -174,6 +174,7 @@ export function useStore() {
         builtItems.push({
           product_id: product.id,
           product_name: product.name,
+          unit: product.unit ?? 'carton',
           pieces_per_carton: product.pieces_per_carton,
           cartons,
           pieces,

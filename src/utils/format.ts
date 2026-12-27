@@ -51,7 +51,15 @@ export function getUnitShortLabel(unit: ProductUnit = 'carton'): string {
 }
 
 /**
- * Formats stock in primary units (cartons/packs/bags) and loose pieces, e.g. "100 cartons, 0 pcs".
+ * Returns capitalized singular/plural unit label (e.g. "Cartons", "Packs", "Bags").
+ */
+export function getUnitLabel(unit: ProductUnit = 'carton', count = 2): string {
+  const plural = count === 1 ? unit : `${unit}s`;
+  return plural.charAt(0).toUpperCase() + plural.slice(1);
+}
+
+/**
+ * Formats stock in primary wholesale units only (cartons/packs/bags), e.g. "100 cartons", "50 packs", "11 bags".
  */
 export function formatStockDisplay(
   totalPieces: number,
@@ -59,14 +67,14 @@ export function formatStockDisplay(
   short = false,
   unit: ProductUnit = 'carton'
 ): string {
-  const { cartons, pieces } = splitStock(totalPieces, piecesPerCarton);
+  const { cartons } = splitStock(totalPieces, piecesPerCarton);
   if (short) {
-    const shortUnit = getUnitShortLabel(unit);
-    return `${cartons} ${shortUnit}, ${pieces} pcs`;
+    if (unit === 'bag') return `${cartons} ${cartons === 1 ? 'bag' : 'bags'}`;
+    if (unit === 'pack') return `${cartons} ${cartons === 1 ? 'pk' : 'pks'}`;
+    return `${cartons} ctn`;
   }
   const unitLabel = cartons === 1 ? unit : `${unit}s`;
-  const pieceLabel = pieces === 1 ? 'pc' : 'pcs';
-  return `${cartons} ${unitLabel}, ${pieces} ${pieceLabel}`;
+  return `${cartons} ${unitLabel}`;
 }
 
 /**

@@ -13,11 +13,12 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import type { DebtPaymentRecord, Retailer, SaleRecord } from '../types';
-import { formatDateTime, formatNGN } from '../utils/format';
+import type { DebtPaymentRecord, Product, Retailer, SaleRecord } from '../types';
+import { formatDateTime, formatNGN, formatStockDisplay } from '../utils/format';
 
 interface RetailersViewProps {
   retailers: Retailer[];
+  products: Product[];
   sales: SaleRecord[];
   debtPayments: DebtPaymentRecord[];
   initialRetailerId?: string;
@@ -33,6 +34,7 @@ interface RetailersViewProps {
 
 export function RetailersView({
   retailers,
+  products,
   sales,
   debtPayments,
   initialRetailerId,
@@ -81,6 +83,11 @@ export function RetailersView({
       })
       .sort((a, b) => b.total_owed - a.total_owed || b.total_purchased - a.total_purchased);
   }, [retailers, filter, query]);
+
+  const productUnitMap = useMemo(
+    () => new Map(products.map((p) => [p.id, p.unit])),
+    [products]
+  );
 
   const ledgerRetailer = useMemo(
     () => retailers.find((r) => r.id === ledgerRetailerId) ?? null,
@@ -672,16 +679,21 @@ export function RetailersView({
                           </span>
                         </div>
                         <div className="mt-1.5 space-y-0.5 text-slate-600">
-                          {s.items.map((item, idx) => (
-                            <div key={idx} className="flex justify-between">
-                              <span>
-                                {item.product_name} ({item.cartons} ctn, {item.pieces} pcs)
-                              </span>
-                              <span className="font-semibold tabular-nums">
-                                {formatNGN(item.line_total)}
-                              </span>
-                            </div>
-                          ))}
+                          {s.items.map((item, idx) => {
+                            const unit =
+                              item.unit ?? productUnitMap.get(item.product_id) ?? 'carton';
+                            return (
+                              <div key={idx} className="flex justify-between">
+                                <span>
+                                  {item.product_name} (
+                                  {formatStockDisplay(item.cartons, 1, true, unit)})
+                                </span>
+                                <span className="font-semibold tabular-nums">
+                                  {formatNGN(item.line_total)}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                         <div className="mt-2.5 flex items-center justify-between border-t border-slate-200/70 pt-2 tabular-nums">
                           <span>
