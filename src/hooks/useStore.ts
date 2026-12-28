@@ -4,12 +4,15 @@ import type {
   DebtPaymentRecord,
   PaymentMethod,
   Product,
+  RestockRecord,
   Retailer,
   SaleLineItem,
   SaleRecord,
   StoreState,
 } from '../types';
+import { WALK_IN_RETAILER_ID, WALK_IN_RETAILER_NAME } from '../types';
 import { formatStockDisplay, getProductValuation, getStockStatus } from '../utils/format';
+import { getTodayDateInput, sortByNewest } from '../utils/export';
 
 const STORAGE_KEY = 'bewaji_hub_wholesale_v2';
 const LEGACY_STORAGE_KEYS = ['provisionflow_ng_wholesale_demo_v1'];
@@ -32,8 +35,13 @@ function loadInitialState(): StoreState {
     return {
       products: parsed.products,
       retailers: parsed.retailers,
-      sales: parsed.sales,
-      debtPayments: Array.isArray(parsed.debtPayments) ? parsed.debtPayments : [],
+      sales: sortByNewest(parsed.sales),
+      debtPayments: Array.isArray(parsed.debtPayments)
+        ? sortByNewest(parsed.debtPayments)
+        : [],
+      restockLogs: Array.isArray(parsed.restockLogs)
+        ? sortByNewest(parsed.restockLogs)
+        : [],
     };
   } catch {
     return createSeedData();
@@ -94,17 +102,47 @@ export function useStore() {
     []
   );
 
-  const restockProduct = useCallback((id: string, addPieces: number) => {
-    if (addPieces <= 0) return;
-    setState((prev) => ({
-      ...prev,
-      products: prev.products.map((p) =>
-        p.id === id
-          ? { ...p, current_stock_pieces: p.current_stock_pieces + Math.floor(addPieces) }
-          : p
-      ),
-    }));
-  }, []);
+  const restockProduct = useCallback(
+    (
+      id: string,
+      addUnits: number,
+      meta?: { supplier_name?: string; amount_paid?: number; date?: string }
+    ) => {
+      const qty = Math.floor(addUnits);
+      if (qty <= 0) return;
+
+      setState((prev) => {
+        const target = prev.products.find((p) => p.id === id);
+        if (!target) return prev;
+
+        const log: RestockRecord = {
+          id: `rst-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          product_id: target.id,
+          product_name: target.name,
+          unit: target.unit ?? 'carton',
+          quantity_added: qty,
+          supplier_name: meta?.supplier_name?.trim() || undefined,
+          amount_paid:
+            meta?.amount_paid !== undefined && meta.amount_paid >= 0
+              ? Math.round(meta.amount_paid)
+              : undefined,
+          date: meta?.date?.trim() || getTodayDateInput(),
+          created_at: new Date().toISOString(),
+        };
+
+        return {
+          ...prev,
+          products: prev.products.map((p) =>
+            p.id === id
+              ? { ...p, current_stock_pieces: p.current_stock_pieces + qty }
+              : p
+          ),
+          restockLogs: [log, ...prev.restockLogs],
+        };
+      });
+    },
+    []
+  );
 
   const addRetailer = useCallback(
     (input: { name: string; phone?: string; location?: string }): Retailer => {
@@ -129,9 +167,12 @@ export function useStore() {
 
   const recordSale = useCallback(
     (input: RecordSaleInput): RecordSaleResult => {
-      const retailer = state.retailers.find((r) => r.id === input.retailer_id);
-      if (!retailer) {
-        return { ok: false, error: 'Please select or add a retailer first.' };
+      const isWalkIn = input.retailer_id === WALK_IN_RETAILER_ID;
+      const retailer = isWalkIn
+        ? null
+        : state.retailers.find((r) => r.id === input.retailer_id);
+      if (!isWalkIn && !retailer) {
+        return { ok: false, error: 'Please select a retailer or Walk-in Customer.' };
       }
       if (!input.items.length) {
         return { ok: false, error: 'Add at least one product to record a sale.' };
@@ -189,12 +230,22 @@ export function useStore() {
       const amount_paid = Math.min(grand_total, Math.max(0, Math.round(input.amount_paid)));
       const balance_due = Math.max(0, grand_total - amount_paid);
 
+      if (isWalkIn && balance_due > 0) {
+        return {
+          ok: false,
+          error:
+            'Credit sales and balances owed require a saved retailer. Pay in full or select/add a retailer.',
+        };
+      }
+
+      const customerName = isWalkIn ? WALK_IN_RETAILER_NAME : retailer!.name;
+
       const nextReceiptNum = 1001 + state.sales.length;
       const sale: SaleRecord = {
         id: `sale-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         receipt_no: `BH-${nextReceiptNum}`,
-        retailer_id: retailer.id,
-        retailer_name: retailer.name,
+        retailer_id: isWalkIn ? WALK_IN_RETAILER_ID : retailer!.id,
+        retailer_name: customerName,
         items: builtItems,
         grand_total,
         payment_method: input.payment_method,
@@ -217,17 +268,19 @@ export function useStore() {
             current_stock_pieces: Math.max(0, p.current_stock_pieces - deduct),
           };
         }),
-        retailers: prev.retailers.map((r) =>
-          r.id === retailer.id
-            ? {
-                ...r,
-                total_purchased: r.total_purchased + grand_total,
-                total_owed: r.total_owed + balance_due,
-                orders_count: r.orders_count + 1,
-              }
-            : r
-        ),
-        sales: [sale, ...prev.sales],
+        retailers: isWalkIn
+          ? prev.retailers
+          : prev.retailers.map((r) =>
+              r.id === retailer!.id
+                ? {
+                    ...r,
+                    total_purchased: r.total_purchased + grand_total,
+                    total_owed: r.total_owed + balance_due,
+                    orders_count: r.orders_count + 1,
+                  }
+                : r
+            ),
+        sales: sortByNewest([sale, ...prev.sales]),
       }));
 
       return { ok: true, sale };

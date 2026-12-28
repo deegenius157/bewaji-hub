@@ -25,9 +25,17 @@ const PAGE_TITLES: Record<NavTab, { title: string; subtitle: string }> = {
     title: 'Record Sale',
     subtitle: 'Wholesale counter billing with live stock deduction & part-payments',
   },
+  'sales-history': {
+    title: 'Sales History',
+    subtitle: 'Browse receipts newest first, filter by date & export CSV',
+  },
   retailers: {
     title: 'Retailers & Debts',
     subtitle: 'Track top wholesale buyers, credit balances & repayments',
+  },
+  settings: {
+    title: 'Settings & Logs',
+    subtitle: 'Review supplier restock history and manage local browser data',
   },
 };
 

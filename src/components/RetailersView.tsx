@@ -3,6 +3,7 @@ import {
   Banknote,
   Building2,
   CheckCircle2,
+  Download,
   FileText,
   MapPin,
   Phone,
@@ -14,6 +15,13 @@ import {
   X,
 } from 'lucide-react';
 import type { DebtPaymentRecord, Product, Retailer, SaleRecord } from '../types';
+import {
+  buildProductUnitMap,
+  exportLedgerCSV,
+  isDateInRange,
+  sortByNewest,
+  type DateRangePreset,
+} from '../utils/export';
 import { formatDateTime, formatNGN, formatStockDisplay } from '../utils/format';
 
 interface RetailersViewProps {
@@ -59,6 +67,9 @@ export function RetailersView({
   const [ledgerRetailerId, setLedgerRetailerId] = useState<string | null>(
     initialRetailerId ?? null
   );
+  const [ledgerPreset, setLedgerPreset] = useState<DateRangePreset>('all');
+  const [ledgerFrom, setLedgerFrom] = useState('');
+  const [ledgerTo, setLedgerTo] = useState('');
 
   const summary = useMemo(() => {
     const totalOwed = retailers.reduce((sum, r) => sum + r.total_owed, 0);
@@ -84,10 +95,7 @@ export function RetailersView({
       .sort((a, b) => b.total_owed - a.total_owed || b.total_purchased - a.total_purchased);
   }, [retailers, filter, query]);
 
-  const productUnitMap = useMemo(
-    () => new Map(products.map((p) => [p.id, p.unit])),
-    [products]
-  );
+  const productUnitMap = useMemo(() => buildProductUnitMap(products), [products]);
 
   const ledgerRetailer = useMemo(
     () => retailers.find((r) => r.id === ledgerRetailerId) ?? null,
@@ -95,16 +103,31 @@ export function RetailersView({
   );
 
   const ledgerSales = useMemo(
-    () => (ledgerRetailer ? sales.filter((s) => s.retailer_id === ledgerRetailer.id) : []),
-    [ledgerRetailer, sales]
+    () =>
+      ledgerRetailer
+        ? sortByNewest(
+            sales.filter(
+              (s) =>
+                s.retailer_id === ledgerRetailer.id &&
+                isDateInRange(s.created_at, ledgerPreset, ledgerFrom, ledgerTo)
+            )
+          )
+        : [],
+    [ledgerRetailer, sales, ledgerPreset, ledgerFrom, ledgerTo]
   );
 
   const ledgerPayments = useMemo(
     () =>
       ledgerRetailer
-        ? debtPayments.filter((d) => d.retailer_id === ledgerRetailer.id)
+        ? sortByNewest(
+            debtPayments.filter(
+              (d) =>
+                d.retailer_id === ledgerRetailer.id &&
+                isDateInRange(d.created_at, ledgerPreset, ledgerFrom, ledgerTo)
+            )
+          )
         : [],
-    [ledgerRetailer, debtPayments]
+    [ledgerRetailer, debtPayments, ledgerPreset, ledgerFrom, ledgerTo]
   );
 
   const handleCreateRetailer = (e: React.FormEvent) => {
@@ -600,7 +623,7 @@ export function RetailersView({
             onClick={() => setLedgerRetailerId(null)}
           />
           <div className="relative z-10 flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
               <div>
                 <h3 className="text-base font-extrabold text-[#111315]">
                   {ledgerRetailer.name} — Ledger
@@ -616,13 +639,76 @@ export function RetailersView({
                   </strong>
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setLedgerRetailerId(null)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportLedgerCSV(
+                      ledgerRetailer.name,
+                      ledgerSales,
+                      ledgerPayments,
+                      productUnitMap
+                    )
+                  }
+                  disabled={ledgerSales.length === 0 && ledgerPayments.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Export CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLedgerRetailerId(null)}
+                  className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Ledger Date Filters */}
+            <div className="border-b border-slate-100 bg-[#F9FAFB] px-6 py-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'today', label: 'Today' },
+                    { id: '7d', label: 'Last 7 Days' },
+                    { id: '30d', label: 'Last 30 Days' },
+                    { id: 'custom', label: 'Custom Date' },
+                  ] as const
+                ).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setLedgerPreset(p.id)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      ledgerPreset === p.id
+                        ? 'bg-[#111315] text-white'
+                        : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              {ledgerPreset === 'custom' && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                  <input
+                    type="date"
+                    value={ledgerFrom}
+                    onChange={(e) => setLedgerFrom(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-semibold focus:border-[#2563EB] focus:outline-none"
+                  />
+                  <span className="text-slate-400">to</span>
+                  <input
+                    type="date"
+                    value={ledgerTo}
+                    onChange={(e) => setLedgerTo(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-semibold focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">

@@ -2,8 +2,9 @@ import {
   LayoutGrid,
   Package,
   ShoppingCart,
+  History,
   Users,
-  RotateCcw,
+  Settings,
   Zap,
   X,
 } from 'lucide-react';
@@ -12,7 +13,6 @@ import type { NavTab } from '../types';
 interface SidebarProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
-  onResetDemo: () => void;
   lowStockAlertCount: number;
   owingCount: number;
   mobileDrawerOpen: boolean;
@@ -25,16 +25,16 @@ const NAV_ITEMS: Array<{
   shortLabel: string;
   icon: typeof LayoutGrid;
 }> = [
-  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', icon: LayoutGrid },
+  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutGrid },
   { id: 'inventory', label: 'Inventory', shortLabel: 'Stock', icon: Package },
   { id: 'record-sale', label: 'Record Sale', shortLabel: 'Sell', icon: ShoppingCart },
+  { id: 'sales-history', label: 'Sales History', shortLabel: 'History', icon: History },
   { id: 'retailers', label: 'Retailers & Debts', shortLabel: 'Retailers', icon: Users },
 ];
 
 export function Sidebar({
   activeTab,
   onSelectTab,
-  onResetDemo,
   lowStockAlertCount,
   owingCount,
   mobileDrawerOpen,
@@ -140,21 +140,24 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Bottom Tools / Reset Demo Data */}
-      <div className="border-t border-white/[0.07] p-4">
+      {/* Discreet Footer / Settings Link */}
+      <div className="border-t border-white/[0.07] px-4 py-3">
         <button
           type="button"
-          onClick={() => {
-            onCloseMobileDrawer();
-            onResetDemo();
-          }}
-          className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-white/10 bg-[#1A1D1F] px-4 py-3 text-xs font-semibold text-zinc-200 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-200 active:scale-[0.99]"
+          onClick={() => handleNav('settings')}
+          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition ${
+            activeTab === 'settings'
+              ? 'bg-[#23262A] text-white'
+              : 'text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200'
+          }`}
         >
-          <RotateCcw className="h-4 w-4" />
-          <span>Reset Demo Data</span>
+          <span className="flex items-center gap-2.5">
+            <Settings className="h-4 w-4" />
+            <span>Settings &amp; Logs</span>
+          </span>
         </button>
-        <div className="mt-2.5 text-center text-[10px] font-medium text-zinc-500">
-          Offline Demo • Saved in Browser
+        <div className="mt-1.5 px-3 text-[10px] font-medium text-zinc-600">
+          Offline • Saved in Browser
         </div>
       </div>
     </div>
@@ -183,9 +186,9 @@ export function Sidebar({
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#111315]/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#111315]/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
-        <div className="grid grid-cols-4 gap-1 py-1.5">
+        <div className="grid grid-cols-5 gap-0.5 py-1.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -194,14 +197,14 @@ export function Sidebar({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition ${
+                className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition ${
                   isActive
                     ? 'bg-[#23262A] text-white'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                <Icon className={`h-4.5 w-4.5 ${isActive ? 'text-[#60A5FA]' : ''}`} />
-                <span>{item.shortLabel}</span>
+                <Icon className={`h-4 w-4 ${isActive ? 'text-[#60A5FA]' : ''}`} />
+                <span className="truncate">{item.shortLabel}</span>
               </button>
             );
           })}

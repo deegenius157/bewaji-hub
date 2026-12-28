@@ -1,17 +1,33 @@
-import { useState } from 'react';
-import { RotateCcw, CheckCircle2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
 import { DashboardView } from './components/DashboardView';
 import { InventoryView } from './components/InventoryView';
 import { RecordSaleView } from './components/RecordSaleView';
+import { SalesHistoryView } from './components/SalesHistoryView';
 import { RetailersView } from './components/RetailersView';
+import { SettingsView } from './components/SettingsView';
 import { useStore } from './hooks/useStore';
 import type { NavTab } from './types';
 
+const VALID_TABS: NavTab[] = [
+  'dashboard',
+  'inventory',
+  'record-sale',
+  'sales-history',
+  'retailers',
+  'settings',
+];
+
+function getTabFromHash(): NavTab {
+  const hash = window.location.hash.replace(/^#\/?/, '').split('?')[0] as NavTab;
+  return VALID_TABS.includes(hash) ? hash : 'dashboard';
+}
+
 export function App() {
   const store = useStore();
-  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [activeTab, setActiveTab] = useState<NavTab>(getTabFromHash);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
@@ -19,8 +35,18 @@ export function App() {
   const [saleRetailerId, setSaleRetailerId] = useState<string | undefined>(undefined);
   const [retailerLedgerId, setRetailerLedgerId] = useState<string | undefined>(undefined);
 
-  const [resetModalOpen, setResetModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncHash = () => {
+      setActiveTab(getTabFromHash());
+    };
+    window.addEventListener('hashchange', syncHash);
+    if (!window.location.hash) {
+      window.history.replaceState(null, '', '#dashboard');
+    }
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -43,16 +69,19 @@ export function App() {
       setRetailerLedgerId(options?.retailerId);
     }
     setActiveTab(tab);
+    if (window.location.hash !== `#${tab}`) {
+      window.location.hash = `#${tab}`;
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleConfirmReset = () => {
     store.resetDemoData();
-    setResetModalOpen(false);
     setSearchQuery('');
     setInventoryInitialFilter('all');
     setSaleRetailerId(undefined);
     setRetailerLedgerId(undefined);
+    handleNavigate('dashboard');
     showToast('Zaib demo data restored to default wholesale stock & sales.');
   };
 
@@ -61,7 +90,6 @@ export function App() {
       <Sidebar
         activeTab={activeTab}
         onSelectTab={(tab) => handleNavigate(tab)}
-        onResetDemo={() => setResetModalOpen(true)}
         lowStockAlertCount={store.metrics.lowStockCount + store.metrics.outOfStockCount}
         owingCount={store.metrics.owingRetailersCount}
         mobileDrawerOpen={mobileDrawerOpen}
@@ -106,13 +134,24 @@ export function App() {
                 store.updateProduct(id, updates);
                 showToast('Product details updated.');
               }}
-              onRestockProduct={(id, addQty) => {
+              onRestockProduct={(id, addQty, meta) => {
                 const target = store.products.find((p) => p.id === id);
-                store.restockProduct(id, addQty);
+                store.restockProduct(id, addQty, meta);
                 const unit = target?.unit ?? 'carton';
                 const label = addQty === 1 ? unit : `${unit}s`;
                 showToast(`Restocked +${addQty} ${label} successfully.`);
               }}
+            />
+          )}
+
+          {activeTab === 'sales-history' && (
+            <SalesHistoryView sales={store.sales} products={store.products} />
+          )}
+
+          {activeTab === 'settings' && (
+            <SettingsView
+              restockLogs={store.restockLogs}
+              onResetDemoData={handleConfirmReset}
             />
           )}
 
@@ -164,45 +203,6 @@ export function App() {
           )}
         </main>
       </div>
-
-      {/* Reset Demo Data Confirmation Modal */}
-      {resetModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
-            onClick={() => setResetModalOpen(false)}
-          />
-          <div className="relative z-10 w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
-              <RotateCcw className="h-5 w-5" />
-            </div>
-            <h3 className="mt-4 text-base font-extrabold text-[#111315]">
-              Reset Demo Data?
-            </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-              This will restore the default Zaib wholesale provision inventory,
-              retailers, credit balances, and sample sales in your browser&apos;s
-              localStorage.
-            </p>
-            <div className="mt-5 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setResetModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmReset}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700"
-              >
-                Yes, Reset Data
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Subtle Floating Toast */}
       {toastMessage && (

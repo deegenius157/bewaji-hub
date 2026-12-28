@@ -1,4 +1,13 @@
-export type NavTab = 'dashboard' | 'inventory' | 'record-sale' | 'retailers';
+export type NavTab =
+  | 'dashboard'
+  | 'inventory'
+  | 'record-sale'
+  | 'sales-history'
+  | 'retailers'
+  | 'settings';
+
+export const WALK_IN_RETAILER_ID = 'walk-in';
+export const WALK_IN_RETAILER_NAME = 'Walk-in Customer';
 
 export type ProductCategory =
   | 'Dairy & Beverages'
@@ -21,6 +30,7 @@ export interface Product {
   unit?: ProductUnit;
   pieces_per_carton: number;
   carton_price: number;
+  cost_price?: number;
   piece_price: number;
   current_stock_pieces: number;
   reorder_level_pieces: number;
@@ -78,9 +88,22 @@ export interface DebtPaymentRecord {
   created_at: string;
 }
 
+export interface RestockRecord {
+  id: string;
+  product_id: string;
+  product_name: string;
+  unit: ProductUnit;
+  quantity_added: number;
+  supplier_name?: string;
+  amount_paid?: number;
+  date: string; // YYYY-MM-DD
+  created_at: string;
+}
+
 export interface StoreState {
   products: Product[];
   retailers: Retailer[];
   sales: SaleRecord[];
   debtPayments: DebtPaymentRecord[];
+  restockLogs: RestockRecord[];
 }

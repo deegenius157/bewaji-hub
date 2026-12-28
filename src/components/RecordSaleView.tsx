@@ -1,20 +1,178 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Banknote,
   Building2,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
   Plus,
   Receipt,
+  Search,
   ShoppingCart,
   Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
-import type { PaymentMethod, Product, Retailer, SaleRecord } from '../types';
+import {
+  WALK_IN_RETAILER_ID,
+  WALK_IN_RETAILER_NAME,
+  type PaymentMethod,
+  type Product,
+  type Retailer,
+  type SaleRecord,
+} from '../types';
 import type { RecordSaleInput, RecordSaleResult } from '../hooks/useStore';
 import { formatNGN, formatStockDisplay, getUnitLabel, getUnitShortLabel } from '../utils/format';
+import { ReceiptModal } from './ReceiptModal';
+
+interface SearchableProductPickerProps {
+  products: Product[];
+  value: string;
+  onChange: (productId: string) => void;
+}
+
+function SearchableProductPicker({
+  products,
+  value,
+  onChange,
+}: SearchableProductPickerProps) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const selected = useMemo(
+    () => products.find((p) => p.id === value) ?? null,
+    [products, value]
+  );
+
+  const matches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter((p) => p.name.toLowerCase().includes(q));
+  }, [products, search]);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
+  const handleOpen = () => {
+    setOpen(true);
+    setSearch('');
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  return (
+    <div ref={wrapperRef} className="relative">
+      <button
+        type="button"
+        onClick={() => (open ? setOpen(false) : handleOpen())}
+        className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-xs font-bold text-[#111315] transition hover:border-slate-300 focus:border-[#2563EB] focus:outline-none focus:ring-4 focus:ring-blue-600/10"
+      >
+        <span className="truncate">
+          {selected
+            ? `${selected.name} (${formatStockDisplay(
+                selected.current_stock_pieces,
+                selected.pieces_per_carton,
+                true,
+                selected.unit
+              )})`
+            : 'Select a product...'}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-slate-400 transition ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+          <div className="relative border-b border-slate-100 p-2">
+            <Search className="pointer-events-none absolute left-4.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setOpen(false);
+              }}
+              placeholder="Type to search products..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-8 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-[#2563EB] focus:bg-white focus:outline-none"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+          <div className="max-h-56 divide-y divide-slate-100 overflow-y-auto">
+            {matches.map((p) => {
+              const isSelected = p.id === value;
+              const isOut = p.current_stock_pieces <= 0;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    onChange(p.id);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs transition ${
+                    isSelected
+                      ? 'bg-blue-50 text-[#1D4ED8]'
+                      : 'text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-bold">{p.name}</div>
+                    <div
+                      className={`text-[11px] ${
+                        isOut ? 'font-semibold text-rose-600' : 'text-slate-500'
+                      }`}
+                    >
+                      {isOut
+                        ? 'Out of stock'
+                        : formatStockDisplay(
+                            p.current_stock_pieces,
+                            p.pieces_per_carton,
+                            false,
+                            p.unit
+                          )}
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-extrabold tabular-nums text-slate-900">
+                    {formatNGN(p.carton_price)}
+                    <span className="text-[10px] font-medium text-slate-400">
+                      /{getUnitShortLabel(p.unit)}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+            {matches.length === 0 && (
+              <div className="px-3.5 py-6 text-center text-xs text-slate-500">
+                No products match &ldquo;{search}&rdquo;.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface RecordSaleViewProps {
   products: Product[];
@@ -53,7 +211,7 @@ export function RecordSaleView({
   );
 
   const [selectedRetailerId, setSelectedRetailerId] = useState<string>(
-    preselectedRetailerId || retailers[0]?.id || ''
+    preselectedRetailerId || WALK_IN_RETAILER_ID
   );
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [newRetailerName, setNewRetailerName] = useState('');
@@ -71,6 +229,7 @@ export function RecordSaleView({
 
   const [submitError, setSubmitError] = useState<string>('');
   const [completedSale, setCompletedSale] = useState<SaleRecord | null>(null);
+  const [receiptModalSale, setReceiptModalSale] = useState<SaleRecord | null>(null);
 
   useEffect(() => {
     if (preselectedRetailerId) {
@@ -78,15 +237,12 @@ export function RecordSaleView({
     }
   }, [preselectedRetailerId]);
 
-  useEffect(() => {
-    if (!selectedRetailerId && retailers[0]) {
-      setSelectedRetailerId(retailers[0].id);
-    }
-  }, [retailers, selectedRetailerId]);
+  const isWalkIn = selectedRetailerId === WALK_IN_RETAILER_ID;
 
   const selectedRetailer = useMemo(
-    () => retailers.find((r) => r.id === selectedRetailerId) ?? null,
-    [retailers, selectedRetailerId]
+    () =>
+      isWalkIn ? null : retailers.find((r) => r.id === selectedRetailerId) ?? null,
+    [isWalkIn, retailers, selectedRetailerId]
   );
 
   // Compute live line totals and aggregate stock checks across all rows
@@ -207,7 +363,13 @@ export function RecordSaleView({
     setSubmitError('');
 
     if (!selectedRetailerId) {
-      setSubmitError('Select an existing retailer or quick-add a new one.');
+      setSubmitError('Select Walk-in Customer or a saved retailer.');
+      return;
+    }
+    if (isWalkIn && balanceDue > 0) {
+      setSubmitError(
+        'Credit sales and balances owed require a saved retailer. Pay in full or select/add a retailer.'
+      );
       return;
     }
     if (hasStockError) {
@@ -245,6 +407,7 @@ export function RecordSaleView({
 
     if (res.sale) {
       setCompletedSale(res.sale);
+      setReceiptModalSale(res.sale);
       setLines([makeLine(firstAvailableProduct?.id ?? '')]);
       setPaymentMethod('Cash');
       setAmountDirty(false);
@@ -286,10 +449,17 @@ export function RecordSaleView({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={() => setReceiptModalSale(completedSale)}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+              >
+                Share Receipt
+              </button>
+              <button
+                type="button"
                 onClick={onGoToDashboard}
                 className="rounded-xl bg-[#111315] px-4 py-2 text-xs font-bold text-white transition hover:bg-zinc-800"
               >
-                View Live Dashboard
+                Dashboard
               </button>
               <button
                 type="button"
@@ -372,9 +542,15 @@ export function RecordSaleView({
                 <div className="sm:col-span-7">
                   <select
                     value={selectedRetailerId}
-                    onChange={(e) => setSelectedRetailerId(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedRetailerId(e.target.value);
+                      setSubmitError('');
+                    }}
                     className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-[#111315] transition focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10"
                   >
+                    <option value={WALK_IN_RETAILER_ID}>
+                      {WALK_IN_RETAILER_NAME} — Pay in full
+                    </option>
                     {retailers.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.name}
@@ -384,28 +560,44 @@ export function RecordSaleView({
                   </select>
                 </div>
 
-                {selectedRetailer && (
+                {isWalkIn ? (
                   <div className="flex items-center justify-between rounded-2xl bg-[#F4F5F7] px-4 py-2.5 sm:col-span-5">
                     <div>
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Current Balance Owed
+                        Account Type
                       </div>
-                      <div
-                        className={`text-sm font-extrabold tabular-nums ${
-                          selectedRetailer.total_owed > 0
-                            ? 'text-rose-600'
-                            : 'text-emerald-700'
-                        }`}
-                      >
-                        {selectedRetailer.total_owed > 0
-                          ? formatNGN(selectedRetailer.total_owed)
-                          : '₦0 (Settled)'}
+                      <div className="text-sm font-extrabold text-emerald-700">
+                        Walk-in (Instant Sale)
                       </div>
                     </div>
                     <span className="text-[11px] font-medium text-slate-500">
-                      {selectedRetailer.phone ?? 'No phone'}
+                      Full payment only
                     </span>
                   </div>
+                ) : (
+                  selectedRetailer && (
+                    <div className="flex items-center justify-between rounded-2xl bg-[#F4F5F7] px-4 py-2.5 sm:col-span-5">
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Current Balance Owed
+                        </div>
+                        <div
+                          className={`text-sm font-extrabold tabular-nums ${
+                            selectedRetailer.total_owed > 0
+                              ? 'text-rose-600'
+                              : 'text-emerald-700'
+                          }`}
+                        >
+                          {selectedRetailer.total_owed > 0
+                            ? formatNGN(selectedRetailer.total_owed)
+                            : '₦0 (Settled)'}
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-medium text-slate-500">
+                        {selectedRetailer.phone ?? 'No phone'}
+                      </span>
+                    </div>
+                  )
                 )}
               </div>
             )}
@@ -451,19 +643,13 @@ export function RecordSaleView({
                         <label className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-600">
                           <span>Item #{idx + 1}</span>
                         </label>
-                        <select
+                        <SearchableProductPicker
+                          products={products}
                           value={line.product_id}
-                          onChange={(e) =>
-                            updateLine(line.uid, { product_id: e.target.value })
+                          onChange={(productId) =>
+                            updateLine(line.uid, { product_id: productId })
                           }
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-[#111315] focus:border-[#2563EB] focus:outline-none"
-                        >
-                          {products.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} ({formatStockDisplay(p.current_stock_pieces, p.pieces_per_carton, true, p.unit)})
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </div>
 
                       {/* Wholesale Unit Quantity Input */}
@@ -721,10 +907,12 @@ export function RecordSaleView({
               </div>
               <p className="mt-1 text-[11px] font-medium text-slate-600">
                 {balanceDue > 0
-                  ? `${formatNGN(balanceDue)} will be added to ${
-                      selectedRetailer?.name ?? 'retailer'
-                    }'s credit balance.`
-                  : 'Paid in full — no debt added to retailer account.'}
+                  ? isWalkIn
+                    ? 'Walk-in sales must be paid in full. Select or quick-add a saved retailer to record credit.'
+                    : `${formatNGN(balanceDue)} will be added to ${
+                        selectedRetailer?.name ?? 'retailer'
+                      }'s credit balance.`
+                  : 'Paid in full — no debt added.'}
               </p>
             </div>
 
@@ -737,7 +925,12 @@ export function RecordSaleView({
 
             <button
               type="submit"
-              disabled={!hasAnyValidLine || hasStockError || grandTotal <= 0}
+              disabled={
+                !hasAnyValidLine ||
+                hasStockError ||
+                grandTotal <= 0 ||
+                (isWalkIn && balanceDue > 0)
+              }
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-5 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-600/25 transition hover:bg-[#1D4ED8] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             >
               <ShoppingCart className="h-4.5 w-4.5" />
@@ -746,6 +939,16 @@ export function RecordSaleView({
           </div>
         </div>
       </form>
+
+      {receiptModalSale && (
+        <ReceiptModal
+          sale={receiptModalSale}
+          products={products}
+          title={`Receipt ${receiptModalSale.receipt_no}`}
+          badgeText="Sale saved • Stock updated"
+          onClose={() => setReceiptModalSale(null)}
+        />
+      )}
     </div>
   );
 }

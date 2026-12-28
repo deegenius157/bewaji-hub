@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Product, ProductCategory, ProductUnit } from '../types';
+import { getTodayDateInput } from '../utils/export';
 import {
   formatNGN,
   formatStockDisplay,
@@ -25,7 +26,11 @@ interface InventoryViewProps {
   initialFilter?: string;
   onAddProduct: (input: Omit<Product, 'id'>) => void;
   onUpdateProduct: (id: string, updates: Partial<Omit<Product, 'id'>>) => void;
-  onRestockProduct: (id: string, addPieces: number) => void;
+  onRestockProduct: (
+    id: string,
+    addPieces: number,
+    meta?: { supplier_name?: string; amount_paid?: number; date?: string }
+  ) => void;
 }
 
 const CATEGORIES: ProductCategory[] = [
@@ -52,6 +57,7 @@ interface ProductFormState {
   category: ProductCategory;
   unit: ProductUnit;
   wholesale_price: string;
+  cost_price: string;
   quantity: string;
   reorder_level: string;
   accent: Product['accent'];
@@ -63,6 +69,7 @@ const EMPTY_FORM: ProductFormState = {
   category: 'Dairy & Beverages',
   unit: 'carton',
   wholesale_price: '',
+  cost_price: '',
   quantity: '5',
   reorder_level: '3',
   accent: 'blue',
@@ -91,6 +98,17 @@ export function InventoryView({
 
   const [restockTarget, setRestockTarget] = useState<Product | null>(null);
   const [restockQty, setRestockQty] = useState('5');
+  const [restockSupplier, setRestockSupplier] = useState('');
+  const [restockAmountPaid, setRestockAmountPaid] = useState('');
+  const [restockDate, setRestockDate] = useState(getTodayDateInput);
+
+  const openRestockModal = (product: Product) => {
+    setRestockTarget(product);
+    setRestockQty('5');
+    setRestockSupplier('');
+    setRestockAmountPaid('');
+    setRestockDate(getTodayDateInput());
+  };
 
   const counts = useMemo(() => {
     let in_stock = 0;
@@ -139,6 +157,7 @@ export function InventoryView({
       category: product.category,
       unit: product.unit ?? 'carton',
       wholesale_price: String(product.carton_price),
+      cost_price: product.cost_price !== undefined ? String(product.cost_price) : '',
       quantity: String(cartons),
       reorder_level: String(product.reorder_level_pieces),
       accent: product.accent,
@@ -151,6 +170,9 @@ export function InventoryView({
     e.preventDefault();
     const name = form.name.trim();
     const wholesalePrice = Math.max(0, parseInt(form.wholesale_price, 10) || 0);
+    const rawCostPrice = form.cost_price.trim();
+    const costPrice =
+      rawCostPrice !== '' ? Math.max(0, parseInt(rawCostPrice, 10) || 0) : undefined;
     const quantity = Math.max(0, parseInt(form.quantity, 10) || 0);
     const reorder = Math.max(0, parseInt(form.reorder_level, 10) || 0);
 
@@ -182,6 +204,7 @@ export function InventoryView({
         unit: form.unit,
         pieces_per_carton: 1,
         carton_price: wholesalePrice,
+        cost_price: costPrice,
         piece_price: 0,
         current_stock_pieces: quantity,
         reorder_level_pieces: reorder,
@@ -195,6 +218,7 @@ export function InventoryView({
         unit: form.unit,
         pieces_per_carton: 1,
         carton_price: wholesalePrice,
+        cost_price: costPrice,
         piece_price: 0,
         current_stock_pieces: quantity,
         reorder_level_pieces: reorder,
@@ -210,7 +234,12 @@ export function InventoryView({
     if (!restockTarget) return;
     const qty = Math.max(0, parseInt(restockQty, 10) || 0);
     if (qty > 0) {
-      onRestockProduct(restockTarget.id, qty);
+      const rawPaid = restockAmountPaid.trim();
+      onRestockProduct(restockTarget.id, qty, {
+        supplier_name: restockSupplier.trim() || undefined,
+        amount_paid: rawPaid !== '' ? Math.max(0, parseInt(rawPaid, 10) || 0) : undefined,
+        date: restockDate || getTodayDateInput(),
+      });
     }
     setRestockTarget(null);
   };
@@ -398,10 +427,7 @@ export function InventoryView({
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => {
-                            setRestockTarget(p);
-                            setRestockQty('5');
-                          }}
+                          onClick={() => openRestockModal(p)}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                           title="Restock product"
                         >
@@ -487,10 +513,7 @@ export function InventoryView({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => {
-                        setRestockTarget(p);
-                        setRestockQty('5');
-                      }}
+                      onClick={() => openRestockModal(p)}
                       className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200"
                     >
                       + Restock
@@ -596,7 +619,7 @@ export function InventoryView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
                     Unit Type
@@ -617,7 +640,7 @@ export function InventoryView({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Wholesale Price (₦ / {form.unit})
+                    Wholesale Price (₦)
                   </label>
                   <input
                     type="number"
@@ -626,6 +649,19 @@ export function InventoryView({
                     value={form.wholesale_price}
                     onChange={(e) => setForm({ ...form, wholesale_price: e.target.value })}
                     placeholder="e.g. 7700"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Cost Price (Optional)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={form.cost_price}
+                    onChange={(e) => setForm({ ...form, cost_price: e.target.value })}
+                    placeholder="₦ / unit"
                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
                   />
                 </div>
@@ -749,10 +785,10 @@ export function InventoryView({
               )}
             </div>
 
-            <form onSubmit={handleConfirmRestock} className="mt-4 space-y-4">
+            <form onSubmit={handleConfirmRestock} className="mt-4 space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Add {getUnitLabel(restockTarget.unit, 2)}
+                  Add {getUnitLabel(restockTarget.unit, 2)} *
                 </label>
                 <input
                   type="number"
@@ -762,6 +798,46 @@ export function InventoryView({
                   onChange={(e) => setRestockQty(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
                 />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Supplier Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={restockSupplier}
+                  onChange={(e) => setRestockSupplier(e.target.value)}
+                  placeholder="e.g. Oke-Arin Depot"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium focus:border-[#2563EB] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Amount Paid (₦)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={restockAmountPaid}
+                    onChange={(e) => setRestockAmountPaid(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold tabular-nums focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    value={restockDate}
+                    onChange={(e) => setRestockDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-semibold focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2">
                 <button

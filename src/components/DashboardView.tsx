@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import type { NavTab, Product, Retailer, SaleRecord } from '../types';
+import { sortByNewest } from '../utils/export';
 import {
   formatCompactNGN,
   formatDateTime,
@@ -225,7 +226,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
             </div>
             <button
               type="button"
-              onClick={() => setSalesHistoryOpen(true)}
+              onClick={() => onNavigate('sales-history')}
               className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
             >
               View all
@@ -785,7 +786,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
               </button>
             </div>
             <div className="flex-1 divide-y divide-slate-100 overflow-y-auto px-6 py-2">
-              {sales.map((sale) => (
+              {sortByNewest(sales).map((sale) => (
                 <div key={sale.id} className="py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">

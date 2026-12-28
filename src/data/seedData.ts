@@ -794,5 +794,6 @@ export function createSeedData(): StoreState {
     retailers,
     sales,
     debtPayments: [],
+    restockLogs: [],
   };
 }
