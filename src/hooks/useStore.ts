@@ -239,7 +239,9 @@ export function useStore(enabled: boolean) {
             joinedProd?.name ?? prod?.name ?? m.product_name ?? 'Product'
           ),
           unit: normalizeUnit(joinedProd?.unit ?? prod?.unit),
-          quantity_added: Number(m.quantity ?? m.quantity_added ?? 0),
+          quantity_added: Number(
+            m.quantity_change ?? m.quantity ?? m.qty ?? m.quantity_added ?? 0
+          ),
           supplier_name: m.supplier_name ? String(m.supplier_name) : undefined,
           amount_paid:
             m.amount_paid !== null && m.amount_paid !== undefined
@@ -367,12 +369,12 @@ export function useStore(enabled: boolean) {
       try {
         const { error } = await supabase.rpc('restock_product', {
           p_product_id: id,
-          p_quantity: qty,
+          p_quantity: Number(qty),
           p_supplier_name: meta?.supplier_name?.trim() || null,
           p_amount_paid:
             meta?.amount_paid !== undefined && meta.amount_paid >= 0
-              ? Math.round(meta.amount_paid)
-              : null,
+              ? Math.round(Number(meta.amount_paid))
+              : 0,
           p_note: meta?.note?.trim() || null,
           p_date: meta?.date?.trim() || getTodayDateInput(),
         });
