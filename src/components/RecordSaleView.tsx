@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   CreditCard,
+  Loader2,
   Plus,
   Receipt,
   Search,
@@ -22,7 +23,11 @@ import {
   type Retailer,
   type SaleRecord,
 } from '../types';
-import type { RecordSaleInput, RecordSaleResult } from '../hooks/useStore';
+import type {
+  MutationResult,
+  RecordSaleInput,
+  RecordSaleResult,
+} from '../hooks/useStore';
 import { formatNGN, formatStockDisplay, getUnitLabel, getUnitShortLabel } from '../utils/format';
 import { ReceiptModal } from './ReceiptModal';
 
@@ -178,8 +183,12 @@ interface RecordSaleViewProps {
   products: Product[];
   retailers: Retailer[];
   preselectedRetailerId?: string;
-  onAddRetailer: (input: { name: string; phone?: string; location?: string }) => Retailer;
-  onRecordSale: (input: RecordSaleInput) => RecordSaleResult;
+  onAddRetailer: (input: {
+    name: string;
+    phone?: string;
+    location?: string;
+  }) => Promise<MutationResult<Retailer>>;
+  onRecordSale: (input: RecordSaleInput) => Promise<RecordSaleResult>;
   onGoToDashboard: () => void;
 }
 
@@ -228,6 +237,8 @@ export function RecordSaleView({
   const [amountDirty, setAmountDirty] = useState<boolean>(false);
 
   const [submitError, setSubmitError] = useState<string>('');
+  const [submittingSale, setSubmittingSale] = useState<boolean>(false);
+  const [addingRetailer, setAddingRetailer] = useState<boolean>(false);
   const [completedSale, setCompletedSale] = useState<SaleRecord | null>(null);
   const [receiptModalSale, setReceiptModalSale] = useState<SaleRecord | null>(null);
 
@@ -325,19 +336,28 @@ export function RecordSaleView({
     }
   };
 
-  const handleQuickAddRetailer = (e: React.FormEvent) => {
+  const handleQuickAddRetailer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRetailerName.trim()) return;
-    const created = onAddRetailer({
-      name: newRetailerName,
-      phone: newRetailerPhone,
-      location: newRetailerLocation,
-    });
-    setSelectedRetailerId(created.id);
-    setNewRetailerName('');
-    setNewRetailerPhone('');
-    setNewRetailerLocation('');
-    setQuickAddOpen(false);
+    setAddingRetailer(true);
+    try {
+      const res = await onAddRetailer({
+        name: newRetailerName,
+        phone: newRetailerPhone,
+        location: newRetailerLocation,
+      });
+      if (res.ok && res.data) {
+        setSelectedRetailerId(res.data.id);
+        setNewRetailerName('');
+        setNewRetailerPhone('');
+        setNewRetailerLocation('');
+        setQuickAddOpen(false);
+      } else if (!res.ok) {
+        setSubmitError(res.error ?? 'Could not add retailer.');
+      }
+    } finally {
+      setAddingRetailer(false);
+    }
   };
 
   const updateLine = (uid: string, patch: Partial<DraftLine>) => {
@@ -358,7 +378,7 @@ export function RecordSaleView({
     setSubmitError('');
   };
 
-  const handleSubmitSale = (e: React.FormEvent) => {
+  const handleSubmitSale = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError('');
 
@@ -392,26 +412,31 @@ export function RecordSaleView({
       return;
     }
 
-    const res = onRecordSale({
-      retailer_id: selectedRetailerId,
-      items: validItems,
-      payment_method: paymentMethod,
-      deposit_channel: paymentMethod === 'Credit' ? depositChannel : undefined,
-      amount_paid: parsedAmountPaid,
-    });
+    setSubmittingSale(true);
+    try {
+      const res = await onRecordSale({
+        retailer_id: selectedRetailerId,
+        items: validItems,
+        payment_method: paymentMethod,
+        deposit_channel: paymentMethod === 'Credit' ? depositChannel : undefined,
+        amount_paid: parsedAmountPaid,
+      });
 
-    if (!res.ok) {
-      setSubmitError(res.error ?? 'Could not record sale.');
-      return;
-    }
+      if (!res.ok) {
+        setSubmitError(res.error ?? 'Could not record sale.');
+        return;
+      }
 
-    if (res.sale) {
-      setCompletedSale(res.sale);
-      setReceiptModalSale(res.sale);
-      setLines([makeLine(firstAvailableProduct?.id ?? '')]);
-      setPaymentMethod('Cash');
-      setAmountDirty(false);
-      setAmountPaidText('');
+      if (res.sale) {
+        setCompletedSale(res.sale);
+        setReceiptModalSale(res.sale);
+        setLines([makeLine(firstAvailableProduct?.id ?? '')]);
+        setPaymentMethod('Cash');
+        setAmountDirty(false);
+        setAmountPaidText('');
+      }
+    } finally {
+      setSubmittingSale(false);
     }
   };
 
@@ -530,10 +555,10 @@ export function RecordSaleView({
                   <button
                     type="button"
                     onClick={handleQuickAddRetailer}
-                    disabled={!newRetailerName.trim()}
+                    disabled={!newRetailerName.trim() || addingRetailer}
                     className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8] disabled:opacity-40"
                   >
-                    Save &amp; Select Retailer
+                    {addingRetailer ? 'Saving...' : 'Save & Select Retailer'}
                   </button>
                 </div>
               </div>
@@ -926,6 +951,7 @@ export function RecordSaleView({
             <button
               type="submit"
               disabled={
+                submittingSale ||
                 !hasAnyValidLine ||
                 hasStockError ||
                 grandTotal <= 0 ||
@@ -933,8 +959,17 @@ export function RecordSaleView({
               }
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-5 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-600/25 transition hover:bg-[#1D4ED8] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             >
-              <ShoppingCart className="h-4.5 w-4.5" />
-              <span>Complete Sale &amp; Deduct Stock</span>
+              {submittingSale ? (
+                <>
+                  <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                  <span>Recording Sale...</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingCart className="h-4.5 w-4.5" />
+                  <span>Complete Sale &amp; Deduct Stock</span>
+                </>
+              )}
             </button>
           </div>
         </div>

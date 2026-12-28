@@ -5,6 +5,7 @@ import {
   History,
   Users,
   Settings,
+  LogOut,
   Zap,
   X,
 } from 'lucide-react';
@@ -13,6 +14,7 @@ import type { NavTab } from '../types';
 interface SidebarProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  onSignOut: () => void;
   lowStockAlertCount: number;
   owingCount: number;
   mobileDrawerOpen: boolean;
@@ -35,6 +37,7 @@ const NAV_ITEMS: Array<{
 export function Sidebar({
   activeTab,
   onSelectTab,
+  onSignOut,
   lowStockAlertCount,
   owingCount,
   mobileDrawerOpen,
@@ -140,8 +143,8 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Discreet Footer / Settings Link */}
-      <div className="border-t border-white/[0.07] px-4 py-3">
+      {/* Discreet Footer / Settings & Sign Out */}
+      <div className="space-y-1 border-t border-white/[0.07] px-4 py-3">
         <button
           type="button"
           onClick={() => handleNav('settings')}
@@ -156,8 +159,19 @@ export function Sidebar({
             <span>Settings &amp; Logs</span>
           </span>
         </button>
-        <div className="mt-1.5 px-3 text-[10px] font-medium text-zinc-600">
-          Offline • Saved in Browser
+        <button
+          type="button"
+          onClick={() => {
+            onCloseMobileDrawer();
+            onSignOut();
+          }}
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-500 transition hover:bg-rose-500/10 hover:text-rose-300"
+        >
+          <LogOut className="h-4 w-4" />
+          <span>Sign Out</span>
+        </button>
+        <div className="pt-1 px-3 text-[10px] font-medium text-zinc-600">
+          Live • Synced with Supabase
         </div>
       </div>
     </div>

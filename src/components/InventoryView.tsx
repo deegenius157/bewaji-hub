@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Product, ProductCategory, ProductUnit } from '../types';
+import type { MutationResult } from '../hooks/useStore';
 import { getTodayDateInput } from '../utils/export';
 import {
   formatNGN,
@@ -24,13 +25,16 @@ interface InventoryViewProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   initialFilter?: string;
-  onAddProduct: (input: Omit<Product, 'id'>) => void;
-  onUpdateProduct: (id: string, updates: Partial<Omit<Product, 'id'>>) => void;
+  onAddProduct: (input: Omit<Product, 'id'>) => Promise<MutationResult<Product>>;
+  onUpdateProduct: (
+    id: string,
+    updates: Partial<Omit<Product, 'id'>>
+  ) => Promise<MutationResult>;
   onRestockProduct: (
     id: string,
     addPieces: number,
     meta?: { supplier_name?: string; amount_paid?: number; date?: string }
-  ) => void;
+  ) => Promise<MutationResult>;
 }
 
 const CATEGORIES: ProductCategory[] = [
@@ -96,11 +100,14 @@ export function InventoryView({
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState('');
 
+  const [savingProduct, setSavingProduct] = useState(false);
+
   const [restockTarget, setRestockTarget] = useState<Product | null>(null);
   const [restockQty, setRestockQty] = useState('5');
   const [restockSupplier, setRestockSupplier] = useState('');
   const [restockAmountPaid, setRestockAmountPaid] = useState('');
   const [restockDate, setRestockDate] = useState(getTodayDateInput);
+  const [savingRestock, setSavingRestock] = useState(false);
 
   const openRestockModal = (product: Product) => {
     setRestockTarget(product);
@@ -166,7 +173,7 @@ export function InventoryView({
     setModalOpen(true);
   };
 
-  const handleSaveProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = form.name.trim();
     const wholesalePrice = Math.max(0, parseInt(form.wholesale_price, 10) || 0);
@@ -196,52 +203,67 @@ export function InventoryView({
         '-' +
         String(Math.floor(100 + Math.random() * 900));
 
-    if (editingProduct) {
-      onUpdateProduct(editingProduct.id, {
-        name,
-        sku,
-        category: form.category,
-        unit: form.unit,
-        pieces_per_carton: 1,
-        carton_price: wholesalePrice,
-        cost_price: costPrice,
-        piece_price: 0,
-        current_stock_pieces: quantity,
-        reorder_level_pieces: reorder,
-        accent: form.accent,
-      });
-    } else {
-      onAddProduct({
-        name,
-        sku,
-        category: form.category,
-        unit: form.unit,
-        pieces_per_carton: 1,
-        carton_price: wholesalePrice,
-        cost_price: costPrice,
-        piece_price: 0,
-        current_stock_pieces: quantity,
-        reorder_level_pieces: reorder,
-        accent: form.accent,
-      });
-    }
+    setSavingProduct(true);
+    setFormError('');
+    try {
+      const res = editingProduct
+        ? await onUpdateProduct(editingProduct.id, {
+            name,
+            sku,
+            category: form.category,
+            unit: form.unit,
+            pieces_per_carton: 1,
+            carton_price: wholesalePrice,
+            cost_price: costPrice,
+            piece_price: 0,
+            current_stock_pieces: quantity,
+            reorder_level_pieces: reorder,
+            accent: form.accent,
+          })
+        : await onAddProduct({
+            name,
+            sku,
+            category: form.category,
+            unit: form.unit,
+            pieces_per_carton: 1,
+            carton_price: wholesalePrice,
+            cost_price: costPrice,
+            piece_price: 0,
+            current_stock_pieces: quantity,
+            reorder_level_pieces: reorder,
+            accent: form.accent,
+          });
 
-    setModalOpen(false);
+      if (!res.ok) {
+        setFormError(res.error ?? 'Could not save product.');
+        return;
+      }
+      setModalOpen(false);
+    } finally {
+      setSavingProduct(false);
+    }
   };
 
-  const handleConfirmRestock = (e: React.FormEvent) => {
+  const handleConfirmRestock = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!restockTarget) return;
     const qty = Math.max(0, parseInt(restockQty, 10) || 0);
-    if (qty > 0) {
-      const rawPaid = restockAmountPaid.trim();
-      onRestockProduct(restockTarget.id, qty, {
+    if (qty <= 0) return;
+    const rawPaid = restockAmountPaid.trim();
+
+    setSavingRestock(true);
+    try {
+      const res = await onRestockProduct(restockTarget.id, qty, {
         supplier_name: restockSupplier.trim() || undefined,
         amount_paid: rawPaid !== '' ? Math.max(0, parseInt(rawPaid, 10) || 0) : undefined,
         date: restockDate || getTodayDateInput(),
       });
+      if (res.ok) {
+        setRestockTarget(null);
+      }
+    } finally {
+      setSavingRestock(false);
     }
-    setRestockTarget(null);
   };
 
   return (
@@ -744,9 +766,14 @@ export function InventoryView({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#1D4ED8]"
+                  disabled={savingProduct}
+                  className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#1D4ED8] disabled:opacity-60"
                 >
-                  {editingProduct ? 'Save Changes' : 'Add to Inventory'}
+                  {savingProduct
+                    ? 'Saving...'
+                    : editingProduct
+                    ? 'Save Changes'
+                    : 'Add to Inventory'}
                 </button>
               </div>
             </form>
@@ -849,9 +876,10 @@ export function InventoryView({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                  disabled={savingRestock}
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
-                  Confirm Restock
+                  {savingRestock ? 'Restocking...' : 'Confirm Restock'}
                 </button>
               </div>
             </form>

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createSeedData } from '../data/seedData';
+import { supabase } from '../lib/supabase';
 import type {
   DebtPaymentRecord,
   PaymentMethod,
   Product,
+  ProductCategory,
+  ProductUnit,
   RestockRecord,
   Retailer,
   SaleLineItem,
@@ -14,45 +16,139 @@ import { WALK_IN_RETAILER_ID, WALK_IN_RETAILER_NAME } from '../types';
 import { formatStockDisplay, getProductValuation, getStockStatus } from '../utils/format';
 import { getTodayDateInput, sortByNewest } from '../utils/export';
 
-const STORAGE_KEY = 'bewaji_hub_wholesale_v2';
-const LEGACY_STORAGE_KEYS = ['provisionflow_ng_wholesale_demo_v1'];
+const EMPTY_STATE: StoreState = {
+  products: [],
+  retailers: [],
+  sales: [],
+  debtPayments: [],
+  restockLogs: [],
+};
 
-function loadInitialState(): StoreState {
-  try {
-    for (const legacyKey of LEGACY_STORAGE_KEYS) {
-      localStorage.removeItem(legacyKey);
-    }
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createSeedData();
-    const parsed = JSON.parse(raw) as Partial<StoreState>;
-    if (
-      !Array.isArray(parsed.products) ||
-      !Array.isArray(parsed.retailers) ||
-      !Array.isArray(parsed.sales)
-    ) {
-      return createSeedData();
-    }
-    const normalizedSales = parsed.sales.map((s) => ({
-      ...s,
-      receipt_no: s.receipt_no.startsWith('BH-')
-        ? `ZB-${s.receipt_no.slice(3)}`
-        : s.receipt_no,
-    }));
+const VALID_UNITS: ProductUnit[] = ['carton', 'pack', 'bag'];
+const VALID_ACCENTS: Product['accent'][] = [
+  'blue',
+  'amber',
+  'emerald',
+  'violet',
+  'rose',
+  'cyan',
+];
+const VALID_CATEGORIES: ProductCategory[] = [
+  'Dairy & Beverages',
+  'Noodles & Pasta',
+  'Snacks & Biscuits',
+  'Sugar & Staples',
+  'Detergents & Care',
+  'Cooking Oil',
+  'Drinks',
+];
 
-    return {
-      products: parsed.products,
-      retailers: parsed.retailers,
-      sales: sortByNewest(normalizedSales),
-      debtPayments: Array.isArray(parsed.debtPayments)
-        ? sortByNewest(parsed.debtPayments)
-        : [],
-      restockLogs: Array.isArray(parsed.restockLogs)
-        ? sortByNewest(parsed.restockLogs)
-        : [],
-    };
-  } catch {
-    return createSeedData();
+function normalizeUnit(u: unknown): ProductUnit {
+  return VALID_UNITS.includes(u as ProductUnit) ? (u as ProductUnit) : 'carton';
+}
+
+function normalizeCategory(c: unknown): ProductCategory {
+  return VALID_CATEGORIES.includes(c as ProductCategory)
+    ? (c as ProductCategory)
+    : 'Dairy & Beverages';
+}
+
+function normalizeAccent(a: unknown, fallbackIndex = 0): Product['accent'] {
+  if (VALID_ACCENTS.includes(a as Product['accent'])) {
+    return a as Product['accent'];
   }
+  return VALID_ACCENTS[fallbackIndex % VALID_ACCENTS.length];
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapProductRow(row: any, idx = 0): Product {
+  return {
+    id: String(row.id),
+    name: String(row.name ?? ''),
+    sku: String(row.sku ?? ''),
+    category: normalizeCategory(row.category),
+    unit: normalizeUnit(row.unit),
+    pieces_per_carton: 1,
+    carton_price: Number(row.selling_price ?? row.carton_price ?? 0),
+    cost_price:
+      row.cost_price !== null && row.cost_price !== undefined
+        ? Number(row.cost_price)
+        : undefined,
+    piece_price: 0,
+    current_stock_pieces: Number(
+      row.quantity ?? row.stock_quantity ?? row.current_stock ?? 0
+    ),
+    reorder_level_pieces: Number(
+      row.reorder_level ?? row.reorder_level_pieces ?? 0
+    ),
+    accent: normalizeAccent(row.accent, idx),
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapRetailerRow(row: any): Retailer {
+  return {
+    id: String(row.id ?? row.retailer_id),
+    name: String(row.name ?? row.retailer_name ?? ''),
+    phone: row.phone ? String(row.phone) : undefined,
+    location: row.location ? String(row.location) : undefined,
+    total_owed: Number(row.total_owed ?? row.balance_owed ?? row.balance ?? 0),
+    total_purchased: Number(row.total_purchased ?? row.total_sales ?? 0),
+    orders_count: Number(row.orders_count ?? row.sales_count ?? 0),
+    created_at: String(row.created_at ?? new Date().toISOString()),
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapSaleRow(row: any, productMap: Map<string, Product>): SaleRecord {
+  const rawItems = Array.isArray(row.sale_items) ? row.sale_items : [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const items: SaleLineItem[] = rawItems.map((item: any) => {
+    const product = productMap.get(String(item.product_id));
+    const qty = Number(item.quantity ?? item.cartons ?? 0);
+    const unitPrice = Number(item.unit_price ?? item.carton_price ?? product?.carton_price ?? 0);
+    const lineTotal = Number(item.subtotal ?? item.line_total ?? qty * unitPrice);
+    return {
+      product_id: String(item.product_id ?? ''),
+      product_name: String(item.product_name ?? product?.name ?? 'Product'),
+      unit: normalizeUnit(item.unit ?? product?.unit),
+      pieces_per_carton: 1,
+      cartons: qty,
+      pieces: 0,
+      total_pieces: qty,
+      carton_price: unitPrice,
+      piece_price: 0,
+      line_total: lineTotal,
+    };
+  });
+
+  const grandTotal = Number(
+    row.grand_total ?? row.total_amount ?? items.reduce((s, i) => s + i.line_total, 0)
+  );
+  const amountPaid = Number(row.amount_paid ?? 0);
+  const balanceDue = Number(
+    row.balance_due ?? Math.max(0, grandTotal - amountPaid)
+  );
+
+  const rawReceipt = String(row.receipt_no ?? row.id ?? '');
+  const receiptNo = rawReceipt.startsWith('BH-')
+    ? `ZB-${rawReceipt.slice(3)}`
+    : rawReceipt;
+
+  return {
+    id: String(row.id),
+    receipt_no: receiptNo,
+    retailer_id: row.retailer_id ? String(row.retailer_id) : WALK_IN_RETAILER_ID,
+    retailer_name: String(
+      row.customer_name ?? row.retailer_name ?? WALK_IN_RETAILER_NAME
+    ),
+    items,
+    grand_total: grandTotal,
+    payment_method: (row.payment_method as PaymentMethod) ?? 'Cash',
+    amount_paid: amountPaid,
+    balance_due: balanceDue,
+    created_at: String(row.created_at ?? new Date().toISOString()),
+  };
 }
 
 export interface RecordSaleInput {
@@ -73,107 +169,260 @@ export interface RecordSaleResult {
   sale?: SaleRecord;
 }
 
-export function useStore() {
-  const [state, setState] = useState<StoreState>(loadInitialState);
+export interface MutationResult<T = void> {
+  ok: boolean;
+  error?: string;
+  data?: T;
+}
+
+export function useStore(enabled: boolean) {
+  const [state, setState] = useState<StoreState>(EMPTY_STATE);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!enabled) {
+      setState(EMPTY_STATE);
+      return;
+    }
+
+    setLoading(true);
+    setLoadError(null);
+
+    try {
+      const [productsRes, retailersRes, salesRes, movementsRes, paymentsRes] =
+        await Promise.all([
+          supabase.from('products').select('*').order('name', { ascending: true }),
+          supabase
+            .from('retailer_balances')
+            .select('*')
+            .order('name', { ascending: true }),
+          supabase
+            .from('sales')
+            .select('*, sale_items(*)')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('stock_movements')
+            .select('*, products(name, unit)')
+            .eq('type', 'restock')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('payments')
+            .select('*, retailers(name)')
+            .order('created_at', { ascending: false }),
+        ]);
+
+      if (productsRes.error) throw productsRes.error;
+      if (retailersRes.error) throw retailersRes.error;
+      if (salesRes.error) throw salesRes.error;
+      if (movementsRes.error) throw movementsRes.error;
+      if (paymentsRes.error) throw paymentsRes.error;
+
+      const products = (productsRes.data ?? []).map((r, i) => mapProductRow(r, i));
+      const productMap = new Map(products.map((p) => [p.id, p]));
+
+      const retailers = (retailersRes.data ?? []).map(mapRetailerRow);
+      const retailerMap = new Map(retailers.map((r) => [r.id, r]));
+
+      const sales = sortByNewest(
+        (salesRes.data ?? []).map((s) => mapSaleRow(s, productMap))
+      );
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const restockLogs: RestockRecord[] = (movementsRes.data ?? []).map((m: any) => {
+        const joinedProd = Array.isArray(m.products) ? m.products[0] : m.products;
+        const prod = productMap.get(String(m.product_id));
+        return {
+          id: String(m.id),
+          product_id: String(m.product_id ?? ''),
+          product_name: String(
+            joinedProd?.name ?? prod?.name ?? m.product_name ?? 'Product'
+          ),
+          unit: normalizeUnit(joinedProd?.unit ?? prod?.unit),
+          quantity_added: Number(m.quantity ?? m.quantity_added ?? 0),
+          supplier_name: m.supplier_name ? String(m.supplier_name) : undefined,
+          amount_paid:
+            m.amount_paid !== null && m.amount_paid !== undefined
+              ? Number(m.amount_paid)
+              : undefined,
+          date: String(
+            m.date ??
+              (m.created_at ? String(m.created_at).slice(0, 10) : getTodayDateInput())
+          ),
+          created_at: String(m.created_at ?? new Date().toISOString()),
+        };
+      });
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const debtPayments: DebtPaymentRecord[] = (paymentsRes.data ?? []).map((p: any) => {
+        const joinedRet = Array.isArray(p.retailers) ? p.retailers[0] : p.retailers;
+        const ret = retailerMap.get(String(p.retailer_id));
+        return {
+          id: String(p.id),
+          retailer_id: String(p.retailer_id ?? ''),
+          retailer_name: String(
+            joinedRet?.name ?? ret?.name ?? p.retailer_name ?? 'Retailer'
+          ),
+          amount: Number(p.amount ?? 0),
+          payment_method: p.payment_method === 'Cash' ? 'Cash' : 'Transfer',
+          note: p.note ? String(p.note) : undefined,
+          created_at: String(p.created_at ?? new Date().toISOString()),
+        };
+      });
+
+      setState({
+        products,
+        retailers,
+        sales,
+        debtPayments: sortByNewest(debtPayments),
+        restockLogs: sortByNewest(restockLogs),
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to load data from Supabase.';
+      setLoadError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, [enabled]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota errors in demo mode
-    }
-  }, [state]);
+    void refresh();
+  }, [refresh]);
 
   const addProduct = useCallback(
-    (input: Omit<Product, 'id'>): Product => {
-      const created: Product = {
-        ...input,
-        id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      };
-      setState((prev) => ({
-        ...prev,
-        products: [created, ...prev.products],
-      }));
-      return created;
+    async (input: Omit<Product, 'id'>): Promise<MutationResult<Product>> => {
+      try {
+        const { data, error } = await supabase
+          .from('products')
+          .insert({
+            name: input.name,
+            sku: input.sku,
+            category: input.category,
+            unit: input.unit ?? 'carton',
+            selling_price: input.carton_price,
+            cost_price: input.cost_price ?? null,
+            quantity: input.current_stock_pieces,
+            reorder_level: input.reorder_level_pieces,
+          })
+          .select('*')
+          .single();
+
+        if (error) return { ok: false, error: error.message };
+        const created = mapProductRow(data);
+        await refresh();
+        return { ok: true, data: created };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to add product.',
+        };
+      }
     },
-    []
+    [refresh]
   );
 
   const updateProduct = useCallback(
-    (id: string, updates: Partial<Omit<Product, 'id'>>) => {
-      setState((prev) => ({
-        ...prev,
-        products: prev.products.map((p) => (p.id === id ? { ...p, ...updates } : p)),
-      }));
+    async (
+      id: string,
+      updates: Partial<Omit<Product, 'id'>>
+    ): Promise<MutationResult> => {
+      try {
+        const payload: Record<string, unknown> = {};
+        if (updates.name !== undefined) payload.name = updates.name;
+        if (updates.sku !== undefined) payload.sku = updates.sku;
+        if (updates.category !== undefined) payload.category = updates.category;
+        if (updates.unit !== undefined) payload.unit = updates.unit;
+        if (updates.carton_price !== undefined)
+          payload.selling_price = updates.carton_price;
+        if ('cost_price' in updates) payload.cost_price = updates.cost_price ?? null;
+        if (updates.current_stock_pieces !== undefined)
+          payload.quantity = updates.current_stock_pieces;
+        if (updates.reorder_level_pieces !== undefined)
+          payload.reorder_level = updates.reorder_level_pieces;
+
+        const { error } = await supabase.from('products').update(payload).eq('id', id);
+        if (error) return { ok: false, error: error.message };
+        await refresh();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to update product.',
+        };
+      }
     },
-    []
+    [refresh]
   );
 
   const restockProduct = useCallback(
-    (
+    async (
       id: string,
       addUnits: number,
-      meta?: { supplier_name?: string; amount_paid?: number; date?: string }
-    ) => {
+      meta?: { supplier_name?: string; amount_paid?: number; date?: string; note?: string }
+    ): Promise<MutationResult> => {
       const qty = Math.floor(addUnits);
-      if (qty <= 0) return;
+      if (qty <= 0) return { ok: false, error: 'Quantity must be greater than 0.' };
 
-      setState((prev) => {
-        const target = prev.products.find((p) => p.id === id);
-        if (!target) return prev;
-
-        const log: RestockRecord = {
-          id: `rst-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-          product_id: target.id,
-          product_name: target.name,
-          unit: target.unit ?? 'carton',
-          quantity_added: qty,
-          supplier_name: meta?.supplier_name?.trim() || undefined,
-          amount_paid:
+      try {
+        const { error } = await supabase.rpc('restock_product', {
+          p_product_id: id,
+          p_quantity: qty,
+          p_supplier_name: meta?.supplier_name?.trim() || null,
+          p_amount_paid:
             meta?.amount_paid !== undefined && meta.amount_paid >= 0
               ? Math.round(meta.amount_paid)
-              : undefined,
-          date: meta?.date?.trim() || getTodayDateInput(),
-          created_at: new Date().toISOString(),
-        };
+              : null,
+          p_note: meta?.note?.trim() || null,
+          p_date: meta?.date?.trim() || getTodayDateInput(),
+        });
 
+        if (error) return { ok: false, error: error.message };
+        await refresh();
+        return { ok: true };
+      } catch (err) {
         return {
-          ...prev,
-          products: prev.products.map((p) =>
-            p.id === id
-              ? { ...p, current_stock_pieces: p.current_stock_pieces + qty }
-              : p
-          ),
-          restockLogs: [log, ...prev.restockLogs],
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to restock product.',
         };
-      });
+      }
     },
-    []
+    [refresh]
   );
 
   const addRetailer = useCallback(
-    (input: { name: string; phone?: string; location?: string }): Retailer => {
-      const created: Retailer = {
-        id: `ret-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: input.name.trim(),
-        phone: input.phone?.trim() || undefined,
-        location: input.location?.trim() || undefined,
-        total_owed: 0,
-        total_purchased: 0,
-        orders_count: 0,
-        created_at: new Date().toISOString(),
-      };
-      setState((prev) => ({
-        ...prev,
-        retailers: [created, ...prev.retailers],
-      }));
-      return created;
+    async (input: {
+      name: string;
+      phone?: string;
+      location?: string;
+    }): Promise<MutationResult<Retailer>> => {
+      try {
+        const { data, error } = await supabase
+          .from('retailers')
+          .insert({
+            name: input.name.trim(),
+            phone: input.phone?.trim() || null,
+            location: input.location?.trim() || null,
+          })
+          .select('*')
+          .single();
+
+        if (error) return { ok: false, error: error.message };
+        const created = mapRetailerRow(data);
+        await refresh();
+        return { ok: true, data: created };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to add retailer.',
+        };
+      }
     },
-    []
+    [refresh]
   );
 
   const recordSale = useCallback(
-    (input: RecordSaleInput): RecordSaleResult => {
+    async (input: RecordSaleInput): Promise<RecordSaleResult> => {
       const isWalkIn = input.retailer_id === WALK_IN_RETAILER_ID;
       const retailer = isWalkIn
         ? null
@@ -185,26 +434,24 @@ export function useStore() {
         return { ok: false, error: 'Add at least one product to record a sale.' };
       }
 
-      // Aggregate requested pieces per product to catch duplicates and block negative stock
       const requestedByProduct = new Map<string, number>();
-      const builtItems: SaleLineItem[] = [];
+      const rpcItems: Array<{
+        product_id: string;
+        quantity: number;
+        unit_price: number;
+      }> = [];
+      let grandTotal = 0;
 
       for (const rawItem of input.items) {
         const product = state.products.find((p) => p.id === rawItem.product_id);
         if (!product) {
           return { ok: false, error: 'One of the selected products no longer exists.' };
         }
-        const cartons = Math.max(0, Math.floor(rawItem.cartons));
-        const pieces = Math.max(0, Math.floor(rawItem.pieces));
-        const total_pieces = cartons * product.pieces_per_carton + pieces;
-        if (total_pieces <= 0) {
-          return {
-            ok: false,
-            error: `Enter a quantity for ${product.name}.`,
-          };
+        const qty = Math.max(0, Math.floor(rawItem.cartons));
+        if (qty <= 0) {
+          return { ok: false, error: `Enter a quantity for ${product.name}.` };
         }
-        const prevReq = requestedByProduct.get(product.id) ?? 0;
-        const cumulative = prevReq + total_pieces;
+        const cumulative = (requestedByProduct.get(product.id) ?? 0) + qty;
         if (cumulative > product.current_stock_pieces) {
           return {
             ok: false,
@@ -217,27 +464,19 @@ export function useStore() {
           };
         }
         requestedByProduct.set(product.id, cumulative);
+        grandTotal += qty * product.carton_price;
 
-        const line_total = cartons * product.carton_price + pieces * product.piece_price;
-        builtItems.push({
+        rpcItems.push({
           product_id: product.id,
-          product_name: product.name,
-          unit: product.unit ?? 'carton',
-          pieces_per_carton: product.pieces_per_carton,
-          cartons,
-          pieces,
-          total_pieces,
-          carton_price: product.carton_price,
-          piece_price: product.piece_price,
-          line_total,
+          quantity: qty,
+          unit_price: product.carton_price,
         });
       }
 
-      const grand_total = builtItems.reduce((sum, item) => sum + item.line_total, 0);
-      const amount_paid = Math.min(grand_total, Math.max(0, Math.round(input.amount_paid)));
-      const balance_due = Math.max(0, grand_total - amount_paid);
+      const amountPaid = Math.min(grandTotal, Math.max(0, Math.round(input.amount_paid)));
+      const balanceDue = Math.max(0, grandTotal - amountPaid);
 
-      if (isWalkIn && balance_due > 0) {
+      if (isWalkIn && balanceDue > 0) {
         return {
           ok: false,
           error:
@@ -247,61 +486,77 @@ export function useStore() {
 
       const customerName = isWalkIn ? WALK_IN_RETAILER_NAME : retailer!.name;
 
-      const nextReceiptNum = 1001 + state.sales.length;
-      const sale: SaleRecord = {
-        id: `sale-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        receipt_no: `ZB-${nextReceiptNum}`,
-        retailer_id: isWalkIn ? WALK_IN_RETAILER_ID : retailer!.id,
-        retailer_name: customerName,
-        items: builtItems,
-        grand_total,
-        payment_method: input.payment_method,
-        deposit_channel:
-          input.payment_method === 'Credit' && amount_paid > 0
-            ? input.deposit_channel ?? 'Cash'
-            : undefined,
-        amount_paid,
-        balance_due,
-        created_at: new Date().toISOString(),
-      };
+      try {
+        const { data: rpcData, error } = await supabase.rpc('create_sale', {
+          p_retailer_id: isWalkIn ? null : retailer!.id,
+          p_customer_name: customerName,
+          p_payment_method: input.payment_method,
+          p_amount_paid: amountPaid,
+          p_items: rpcItems,
+          p_notes:
+            input.payment_method === 'Credit' && amountPaid > 0 && input.deposit_channel
+              ? `Deposit via ${input.deposit_channel}`
+              : null,
+        });
 
-      setState((prev) => ({
-        ...prev,
-        products: prev.products.map((p) => {
-          const deduct = requestedByProduct.get(p.id);
-          if (!deduct) return p;
-          return {
-            ...p,
-            current_stock_pieces: Math.max(0, p.current_stock_pieces - deduct),
-          };
-        }),
-        retailers: isWalkIn
-          ? prev.retailers
-          : prev.retailers.map((r) =>
-              r.id === retailer!.id
-                ? {
-                    ...r,
-                    total_purchased: r.total_purchased + grand_total,
-                    total_owed: r.total_owed + balance_due,
-                    orders_count: r.orders_count + 1,
-                  }
-                : r
-            ),
-        sales: sortByNewest([sale, ...prev.sales]),
-      }));
+        if (error) {
+          return { ok: false, error: error.message };
+        }
 
-      return { ok: true, sale };
+        // Fetch the newly created sale (with sale_items) so receipt_no (ZB-...) & totals are exact
+        const createdSaleId =
+          typeof rpcData === 'string'
+            ? rpcData
+            : rpcData && typeof rpcData === 'object' && 'id' in rpcData
+            ? String((rpcData as { id: string }).id)
+            : null;
+
+        let createdSale: SaleRecord | undefined;
+        if (createdSaleId) {
+          const { data: saleRow } = await supabase
+            .from('sales')
+            .select('*, sale_items(*)')
+            .eq('id', createdSaleId)
+            .single();
+          if (saleRow) {
+            const productMap = new Map(state.products.map((p) => [p.id, p]));
+            createdSale = mapSaleRow(saleRow, productMap);
+          }
+        }
+
+        await refresh();
+
+        if (!createdSale) {
+          // Fallback if RPC returns receipt_no directly or without id
+          const { data: latestRows } = await supabase
+            .from('sales')
+            .select('*, sale_items(*)')
+            .order('created_at', { ascending: false })
+            .limit(1);
+          if (latestRows?.[0]) {
+            const productMap = new Map(state.products.map((p) => [p.id, p]));
+            createdSale = mapSaleRow(latestRows[0], productMap);
+          }
+        }
+
+        return { ok: true, sale: createdSale };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to record sale.',
+        };
+      }
     },
-    [state.products, state.retailers, state.sales.length]
+    [refresh, state.products, state.retailers]
   );
 
   const recordDebtPayment = useCallback(
-    (input: {
+    async (input: {
       retailer_id: string;
       amount: number;
       payment_method: 'Cash' | 'Transfer';
       note?: string;
-    }): { ok: boolean; error?: string } => {
+    }): Promise<MutationResult> => {
       const retailer = state.retailers.find((r) => r.id === input.retailer_id);
       if (!retailer) return { ok: false, error: 'Retailer not found.' };
       const amt = Math.round(input.amount);
@@ -309,45 +564,32 @@ export function useStore() {
       if (amt > retailer.total_owed) {
         return {
           ok: false,
-          error: `Amount exceeds current balance owed (₦${retailer.total_owed.toLocaleString('en-NG')}).`,
+          error: `Amount exceeds current balance owed (₦${retailer.total_owed.toLocaleString(
+            'en-NG'
+          )}).`,
         };
       }
 
-      const payment: DebtPaymentRecord = {
-        id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        retailer_id: retailer.id,
-        retailer_name: retailer.name,
-        amount: amt,
-        payment_method: input.payment_method,
-        note: input.note?.trim() || undefined,
-        created_at: new Date().toISOString(),
-      };
+      try {
+        const { error } = await supabase.from('payments').insert({
+          retailer_id: retailer.id,
+          amount: amt,
+          payment_method: input.payment_method,
+          note: input.note?.trim() || null,
+        });
 
-      setState((prev) => ({
-        ...prev,
-        retailers: prev.retailers.map((r) =>
-          r.id === retailer.id
-            ? { ...r, total_owed: Math.max(0, r.total_owed - amt) }
-            : r
-        ),
-        debtPayments: [payment, ...prev.debtPayments],
-      }));
-
-      return { ok: true };
+        if (error) return { ok: false, error: error.message };
+        await refresh();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to record repayment.',
+        };
+      }
     },
-    [state.retailers]
+    [refresh, state.retailers]
   );
-
-  const resetDemoData = useCallback(() => {
-    const fresh = createSeedData();
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-    } catch {
-      // Ignore storage errors
-    }
-    setState(fresh);
-  }, []);
 
   const metrics = useMemo(() => {
     const totalRevenue = state.sales.reduce((sum, s) => sum + s.grand_total, 0);
@@ -392,7 +634,6 @@ export function useStore() {
     const creditOwed = totalRetailerDebt;
     const breakdownTotal = Math.max(1, cashReceived + bankTransfer + creditOwed);
 
-    // 7-day rolling daily sales chart
     const dailySales: Array<{
       key: string;
       day: string;
@@ -408,9 +649,10 @@ export function useStore() {
     for (let offset = 6; offset >= 0; offset--) {
       const d = new Date(today);
       d.setDate(today.getDate() - offset);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+        2,
+        '0'
+      )}-${String(d.getDate()).padStart(2, '0')}`;
       const daySales = state.sales.filter((s) => {
         const sd = new Date(s.created_at);
         return (
@@ -431,8 +673,10 @@ export function useStore() {
 
     const weeklySalesTotal = dailySales.reduce((acc, d) => acc + d.total, 0);
 
-    // Fast-moving products ranked by total revenue sold
-    const productSalesMap = new Map<string, { revenue: number; units: number; orders: number }>();
+    const productSalesMap = new Map<
+      string,
+      { revenue: number; units: number; orders: number }
+    >();
     for (const s of state.sales) {
       for (const item of s.items) {
         const curr = productSalesMap.get(item.product_id) ?? {
@@ -454,7 +698,11 @@ export function useStore() {
         soldUnits: productSalesMap.get(product.id)?.units ?? 0,
         soldOrders: productSalesMap.get(product.id)?.orders ?? 0,
       }))
-      .sort((a, b) => b.soldRevenue - a.soldRevenue || b.product.current_stock_pieces - a.product.current_stock_pieces);
+      .sort(
+        (a, b) =>
+          b.soldRevenue - a.soldRevenue ||
+          b.product.current_stock_pieces - a.product.current_stock_pieces
+      );
 
     const topRetailers = [...state.retailers].sort(
       (a, b) => b.total_purchased - a.total_purchased
@@ -487,12 +735,14 @@ export function useStore() {
   return {
     ...state,
     metrics,
+    loading,
+    loadError,
+    refresh,
     addProduct,
     updateProduct,
     restockProduct,
     addRetailer,
     recordSale,
     recordDebtPayment,
-    resetDemoData,
   };
 }

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { DebtPaymentRecord, Product, Retailer, SaleRecord } from '../types';
+import type { MutationResult } from '../hooks/useStore';
 import {
   buildProductUnitMap,
   exportLedgerCSV,
@@ -30,13 +31,17 @@ interface RetailersViewProps {
   sales: SaleRecord[];
   debtPayments: DebtPaymentRecord[];
   initialRetailerId?: string;
-  onAddRetailer: (input: { name: string; phone?: string; location?: string }) => Retailer;
+  onAddRetailer: (input: {
+    name: string;
+    phone?: string;
+    location?: string;
+  }) => Promise<MutationResult<Retailer>>;
   onRecordDebtPayment: (input: {
     retailer_id: string;
     amount: number;
     payment_method: 'Cash' | 'Transfer';
     note?: string;
-  }) => { ok: boolean; error?: string };
+  }) => Promise<MutationResult>;
   onStartSaleForRetailer: (retailerId: string) => void;
 }
 
@@ -57,12 +62,14 @@ export function RetailersView({
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newLocation, setNewLocation] = useState('');
+  const [savingRetailer, setSavingRetailer] = useState(false);
 
   const [settleTarget, setSettleTarget] = useState<Retailer | null>(null);
   const [settleAmount, setSettleAmount] = useState('');
   const [settleMethod, setSettleMethod] = useState<'Cash' | 'Transfer'>('Transfer');
   const [settleNote, setSettleNote] = useState('');
   const [settleError, setSettleError] = useState('');
+  const [savingSettle, setSavingSettle] = useState(false);
 
   const [ledgerRetailerId, setLedgerRetailerId] = useState<string | null>(
     initialRetailerId ?? null
@@ -130,14 +137,25 @@ export function RetailersView({
     [ledgerRetailer, debtPayments, ledgerPreset, ledgerFrom, ledgerTo]
   );
 
-  const handleCreateRetailer = (e: React.FormEvent) => {
+  const handleCreateRetailer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    onAddRetailer({ name: newName, phone: newPhone, location: newLocation });
-    setNewName('');
-    setNewPhone('');
-    setNewLocation('');
-    setAddModalOpen(false);
+    setSavingRetailer(true);
+    try {
+      const res = await onAddRetailer({
+        name: newName,
+        phone: newPhone,
+        location: newLocation,
+      });
+      if (res.ok) {
+        setNewName('');
+        setNewPhone('');
+        setNewLocation('');
+        setAddModalOpen(false);
+      }
+    } finally {
+      setSavingRetailer(false);
+    }
   };
 
   const openSettleModal = (retailer: Retailer) => {
@@ -148,21 +166,27 @@ export function RetailersView({
     setSettleError('');
   };
 
-  const handleConfirmSettle = (e: React.FormEvent) => {
+  const handleConfirmSettle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!settleTarget) return;
     const amt = parseInt(settleAmount, 10) || 0;
-    const res = onRecordDebtPayment({
-      retailer_id: settleTarget.id,
-      amount: amt,
-      payment_method: settleMethod,
-      note: settleNote,
-    });
-    if (!res.ok) {
-      setSettleError(res.error ?? 'Could not record payment.');
-      return;
+    setSavingSettle(true);
+    setSettleError('');
+    try {
+      const res = await onRecordDebtPayment({
+        retailer_id: settleTarget.id,
+        amount: amt,
+        payment_method: settleMethod,
+        note: settleNote,
+      });
+      if (!res.ok) {
+        setSettleError(res.error ?? 'Could not record payment.');
+        return;
+      }
+      setSettleTarget(null);
+    } finally {
+      setSavingSettle(false);
     }
-    setSettleTarget(null);
   };
 
   return (
@@ -481,9 +505,10 @@ export function RetailersView({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#2563EB] px-5 py-2 text-xs font-bold text-white hover:bg-[#1D4ED8]"
+                  disabled={savingRetailer}
+                  className="rounded-xl bg-[#2563EB] px-5 py-2 text-xs font-bold text-white hover:bg-[#1D4ED8] disabled:opacity-60"
                 >
-                  Save Retailer
+                  {savingRetailer ? 'Saving...' : 'Save Retailer'}
                 </button>
               </div>
             </form>
@@ -604,10 +629,11 @@ export function RetailersView({
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                  disabled={savingSettle}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>Confirm Repayment</span>
+                  <span>{savingSettle ? 'Recording...' : 'Confirm Repayment'}</span>
                 </button>
               </div>
             </form>
