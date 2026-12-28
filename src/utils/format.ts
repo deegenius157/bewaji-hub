@@ -89,12 +89,24 @@ export function getProductValuation(product: Product): number {
   return cartons * product.carton_price + pieces * product.piece_price;
 }
 
+export const DEFAULT_LOW_STOCK_THRESHOLD = 5;
+
 /**
  * Determines stock health status based on current_stock_pieces and reorder_level_pieces.
+ * Falls back to DEFAULT_LOW_STOCK_THRESHOLD when the threshold is null/undefined/NaN.
  */
 export function getStockStatus(product: Product): StockStatus {
-  if (product.current_stock_pieces <= 0) return 'out_of_stock';
-  if (product.current_stock_pieces <= product.reorder_level_pieces) return 'low_stock';
+  const stock = Number(product.current_stock_pieces ?? 0);
+  if (stock <= 0) return 'out_of_stock';
+  const rawThreshold = product.reorder_level_pieces;
+  const threshold =
+    rawThreshold !== null &&
+    rawThreshold !== undefined &&
+    Number.isFinite(Number(rawThreshold)) &&
+    Number(rawThreshold) > 0
+      ? Number(rawThreshold)
+      : DEFAULT_LOW_STOCK_THRESHOLD;
+  if (stock <= threshold) return 'low_stock';
   return 'in_stock';
 }
 

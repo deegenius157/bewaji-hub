@@ -13,7 +13,12 @@ import type {
   StoreState,
 } from '../types';
 import { WALK_IN_RETAILER_ID, WALK_IN_RETAILER_NAME } from '../types';
-import { formatStockDisplay, getProductValuation, getStockStatus } from '../utils/format';
+import {
+  DEFAULT_LOW_STOCK_THRESHOLD,
+  formatStockDisplay,
+  getProductValuation,
+  getStockStatus,
+} from '../utils/format';
 import { getTodayDateInput, sortByNewest } from '../utils/export';
 
 const EMPTY_STATE: StoreState = {
@@ -76,10 +81,19 @@ function mapProductRow(row: any, idx = 0): Product {
         : undefined,
     piece_price: 0,
     current_stock_pieces: Number(
-      row.quantity ?? row.stock_quantity ?? row.current_stock ?? 0
+      row.quantity ??
+        row.stock_quantity ??
+        row.stock_qty ??
+        row.current_stock ??
+        row.stock ??
+        0
     ),
     reorder_level_pieces: Number(
-      row.reorder_level ?? row.reorder_level_pieces ?? 0
+      row.reorder_level ??
+        row.low_stock_threshold ??
+        row.min_stock ??
+        row.reorder_level_pieces ??
+        DEFAULT_LOW_STOCK_THRESHOLD
     ),
     accent: normalizeAccent(row.accent, idx),
   };
@@ -366,7 +380,10 @@ export function useStore(enabled: boolean) {
             selling_price: input.carton_price,
             cost_price: input.cost_price ?? null,
             quantity: input.current_stock_pieces,
-            reorder_level: input.reorder_level_pieces,
+            reorder_level:
+              input.reorder_level_pieces > 0
+                ? input.reorder_level_pieces
+                : DEFAULT_LOW_STOCK_THRESHOLD,
           })
           .select('*')
           .single();

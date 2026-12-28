@@ -11,6 +11,7 @@ import type { Product, ProductCategory, ProductUnit } from '../types';
 import type { MutationResult } from '../hooks/useStore';
 import { getTodayDateInput } from '../utils/export';
 import {
+  DEFAULT_LOW_STOCK_THRESHOLD,
   formatNGN,
   formatStockDisplay,
   getProductValuation,
@@ -75,7 +76,7 @@ const EMPTY_FORM: ProductFormState = {
   wholesale_price: '',
   cost_price: '',
   quantity: '5',
-  reorder_level: '3',
+  reorder_level: String(DEFAULT_LOW_STOCK_THRESHOLD),
   accent: 'blue',
 };
 
@@ -181,7 +182,12 @@ export function InventoryView({
     const costPrice =
       rawCostPrice !== '' ? Math.max(0, parseInt(rawCostPrice, 10) || 0) : undefined;
     const quantity = Math.max(0, parseInt(form.quantity, 10) || 0);
-    const reorder = Math.max(0, parseInt(form.reorder_level, 10) || 0);
+    const rawReorder = form.reorder_level.trim();
+    const parsedReorder = parseInt(rawReorder, 10);
+    const reorder =
+      rawReorder !== '' && Number.isFinite(parsedReorder) && parsedReorder >= 0
+        ? parsedReorder
+        : DEFAULT_LOW_STOCK_THRESHOLD;
 
     if (!name) {
       setFormError('Product name is required.');
