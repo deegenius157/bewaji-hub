@@ -1,26 +1,14 @@
-import { useState } from 'react';
-import { AlertTriangle, PackagePlus, RotateCcw } from 'lucide-react';
+import { PackagePlus } from 'lucide-react';
 import type { RestockRecord } from '../types';
 import { sortByNewest } from '../utils/export';
 import { formatNGN, formatStockDisplay } from '../utils/format';
 
 interface SettingsViewProps {
   restockLogs: RestockRecord[];
-  onResetDemoData: () => void;
 }
 
-export function SettingsView({ restockLogs, onResetDemoData }: SettingsViewProps) {
-  const [confirmText, setConfirmText] = useState('');
-  const canReset = confirmText.trim() === 'RESET';
-
+export function SettingsView({ restockLogs }: SettingsViewProps) {
   const sortedLogs = sortByNewest(restockLogs);
-
-  const handleReset = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canReset) return;
-    onResetDemoData();
-    setConfirmText('');
-  };
 
   return (
     <div className="space-y-5">
@@ -73,53 +61,6 @@ export function SettingsView({ restockLogs, onResetDemoData }: SettingsViewProps
               ))}
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Danger Zone: Typed Confirmation for Reset */}
-      <div className="rounded-3xl border border-rose-200 bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
-            <AlertTriangle className="h-5 w-5" />
-          </div>
-          <div className="flex-1">
-            <h2 className="text-sm font-extrabold text-rose-950">
-              Danger Zone — Reset Demo Data
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              This will permanently erase any recorded sales, custom products,
-              restock logs, and retailer debt changes stored in this browser and
-              restore the default <strong>Zaib</strong> wholesale dataset.
-            </p>
-
-            <form
-              onSubmit={handleReset}
-              className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
-            >
-              <div className="flex-1 max-w-xs">
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Type <span className="font-mono text-rose-600">RESET</span> to confirm
-                </label>
-                <input
-                  type="text"
-                  value={confirmText}
-                  onChange={(e) => setConfirmText(e.target.value)}
-                  placeholder="RESET"
-                  autoComplete="off"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold tracking-wider uppercase focus:border-rose-500 focus:outline-none focus:ring-4 focus:ring-rose-500/10"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={!canReset}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>Reset Demo Data</span>
-              </button>
-            </form>
-          </div>
         </div>
       </div>
     </div>

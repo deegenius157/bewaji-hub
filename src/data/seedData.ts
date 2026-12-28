@@ -450,7 +450,7 @@ export function createSeedData(): StoreState {
   const sales: SaleRecord[] = [
     {
       id: 'sale-1001',
-      receipt_no: 'BH-1001',
+      receipt_no: 'ZB-1001',
       retailer_id: 'ret-alhaja-kuburat',
       retailer_name: 'Alhaja Kuburat Stores',
       items: [
@@ -485,7 +485,7 @@ export function createSeedData(): StoreState {
     },
     {
       id: 'sale-1002',
-      receipt_no: 'BH-1002',
+      receipt_no: 'ZB-1002',
       retailer_id: 'ret-mama-nkechi',
       retailer_name: 'Mama Nkechi Provisions',
       items: [
@@ -520,7 +520,7 @@ export function createSeedData(): StoreState {
     },
     {
       id: 'sale-1003',
-      receipt_no: 'BH-1003',
+      receipt_no: 'ZB-1003',
       retailer_id: 'ret-chinedu-sons',
       retailer_name: 'Chinedu & Sons Supermart',
       items: [
@@ -555,7 +555,7 @@ export function createSeedData(): StoreState {
     },
     {
       id: 'sale-1004',
-      receipt_no: 'BH-1004',
+      receipt_no: 'ZB-1004',
       retailer_id: 'ret-bamidele-kiosk',
       retailer_name: 'Bamidele Wholesale Kiosk',
       items: [
@@ -590,7 +590,7 @@ export function createSeedData(): StoreState {
     },
     {
       id: 'sale-1005',
-      receipt_no: 'BH-1005',
+      receipt_no: 'ZB-1005',
       retailer_id: 'ret-alhaja-kuburat',
       retailer_name: 'Alhaja Kuburat Stores',
       items: [
@@ -636,7 +636,7 @@ export function createSeedData(): StoreState {
     },
     {
       id: 'sale-1006',
-      receipt_no: 'BH-1006',
+      receipt_no: 'ZB-1006',
       retailer_id: 'ret-iya-tunde',
       retailer_name: 'Iya Tunde Mini-Mart',
       items: [
@@ -671,7 +671,7 @@ export function createSeedData(): StoreState {
     },
     {
       id: 'sale-1007',
-      receipt_no: 'BH-1007',
+      receipt_no: 'ZB-1007',
       retailer_id: 'ret-blessing-corner',
       retailer_name: 'Blessing Corner Shop',
       items: [
@@ -706,7 +706,7 @@ export function createSeedData(): StoreState {
     },
     {
       id: 'sale-1008',
-      receipt_no: 'BH-1008',
+      receipt_no: 'ZB-1008',
       retailer_id: 'ret-mama-nkechi',
       retailer_name: 'Mama Nkechi Provisions',
       items: [
@@ -741,7 +741,7 @@ export function createSeedData(): StoreState {
     },
     {
       id: 'sale-1009',
-      receipt_no: 'BH-1009',
+      receipt_no: 'ZB-1009',
       retailer_id: 'ret-chinedu-sons',
       retailer_name: 'Chinedu & Sons Supermart',
       items: [

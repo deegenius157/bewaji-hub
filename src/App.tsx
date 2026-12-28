@@ -75,16 +75,6 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleConfirmReset = () => {
-    store.resetDemoData();
-    setSearchQuery('');
-    setInventoryInitialFilter('all');
-    setSaleRetailerId(undefined);
-    setRetailerLedgerId(undefined);
-    handleNavigate('dashboard');
-    showToast('Zaib demo data restored to default wholesale stock & sales.');
-  };
-
   return (
     <div className="min-h-screen bg-[#F4F5F7] text-[#111315]">
       <Sidebar
@@ -149,10 +139,7 @@ export function App() {
           )}
 
           {activeTab === 'settings' && (
-            <SettingsView
-              restockLogs={store.restockLogs}
-              onResetDemoData={handleConfirmReset}
-            />
+            <SettingsView restockLogs={store.restockLogs} />
           )}
 
           {activeTab === 'record-sale' && (

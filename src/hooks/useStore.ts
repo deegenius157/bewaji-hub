@@ -32,10 +32,17 @@ function loadInitialState(): StoreState {
     ) {
       return createSeedData();
     }
+    const normalizedSales = parsed.sales.map((s) => ({
+      ...s,
+      receipt_no: s.receipt_no.startsWith('BH-')
+        ? `ZB-${s.receipt_no.slice(3)}`
+        : s.receipt_no,
+    }));
+
     return {
       products: parsed.products,
       retailers: parsed.retailers,
-      sales: sortByNewest(parsed.sales),
+      sales: sortByNewest(normalizedSales),
       debtPayments: Array.isArray(parsed.debtPayments)
         ? sortByNewest(parsed.debtPayments)
         : [],
@@ -243,7 +250,7 @@ export function useStore() {
       const nextReceiptNum = 1001 + state.sales.length;
       const sale: SaleRecord = {
         id: `sale-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        receipt_no: `BH-${nextReceiptNum}`,
+        receipt_no: `ZB-${nextReceiptNum}`,
         retailer_id: isWalkIn ? WALK_IN_RETAILER_ID : retailer!.id,
         retailer_name: customerName,
         items: builtItems,
