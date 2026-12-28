@@ -29,6 +29,8 @@ export function SettingsView({
 }: SettingsViewProps) {
   const sortedLogs = sortByNewest(restockLogs);
 
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
+
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -40,6 +42,27 @@ export function SettingsView({
   const [updatingPassword, setUpdatingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
   const [passwordSuccess, setPasswordSuccess] = useState('');
+
+  const resetPasswordFields = () => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowCurrent(false);
+    setShowNew(false);
+    setShowConfirm(false);
+    setPasswordError('');
+  };
+
+  const handleTogglePasswordForm = () => {
+    if (isPasswordOpen) {
+      resetPasswordFields();
+      setIsPasswordOpen(false);
+    } else {
+      setPasswordError('');
+      setPasswordSuccess('');
+      setIsPasswordOpen(true);
+    }
+  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,10 +111,9 @@ export function SettingsView({
         return;
       }
 
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
+      resetPasswordFields();
       setPasswordSuccess('Password updated successfully.');
+      setIsPasswordOpen(false);
     } catch {
       setPasswordError('Unable to reach authentication service. Please try again.');
     } finally {
@@ -155,32 +177,54 @@ export function SettingsView({
 
       {/* Change Password Card */}
       <div className="rounded-3xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB]">
-            <Lock className="h-4.5 w-4.5" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB]">
+              <Lock className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[#111315]">Change Password</h2>
+              <p className="text-xs text-slate-500">
+                Update your account password securely
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-[#111315]">Change Password</h2>
-            <p className="text-xs text-slate-500">
-              Update your account password securely
-            </p>
-          </div>
+
+          <button
+            type="button"
+            onClick={handleTogglePasswordForm}
+            className={`inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-bold transition active:scale-[0.99] ${
+              isPasswordOpen
+                ? 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                : 'bg-[#2563EB] text-white shadow-sm shadow-blue-600/20 hover:bg-[#1D4ED8]'
+            }`}
+          >
+            {isPasswordOpen ? 'Cancel' : 'Update Password'}
+          </button>
         </div>
 
-        <form onSubmit={handleChangePassword} className="mt-4 max-w-md space-y-3.5">
-          {passwordError && (
-            <div className="flex items-start gap-2 rounded-2xl bg-rose-50 px-3.5 py-3 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{passwordError}</span>
-            </div>
-          )}
+        {passwordSuccess && !isPasswordOpen && (
+          <div className="mt-4 flex max-w-md items-start gap-2 rounded-2xl bg-emerald-50 px-3.5 py-3 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{passwordSuccess}</span>
+          </div>
+        )}
 
-          {passwordSuccess && (
-            <div className="flex items-start gap-2 rounded-2xl bg-emerald-50 px-3.5 py-3 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{passwordSuccess}</span>
-            </div>
-          )}
+        {isPasswordOpen && (
+          <form onSubmit={handleChangePassword} className="mt-4 max-w-md space-y-3.5 border-t border-slate-100 pt-4">
+            {passwordError && (
+              <div className="flex items-start gap-2 rounded-2xl bg-rose-50 px-3.5 py-3 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{passwordError}</span>
+              </div>
+            )}
+
+            {passwordSuccess && (
+              <div className="flex items-start gap-2 rounded-2xl bg-emerald-50 px-3.5 py-3 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{passwordSuccess}</span>
+              </div>
+            )}
 
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700">
@@ -275,21 +319,31 @@ export function SettingsView({
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={updatingPassword}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#1D4ED8] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {updatingPassword ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Updating Password...</span>
-              </>
-            ) : (
-              <span>Update Password</span>
-            )}
-          </button>
+          <div className="flex items-center gap-2.5 pt-1">
+            <button
+              type="submit"
+              disabled={updatingPassword}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-[#1D4ED8] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {updatingPassword ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Updating Password...</span>
+                </>
+              ) : (
+                <span>Update Password</span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleTogglePasswordForm}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+          </div>
         </form>
+        )}
       </div>
 
       {/* Account Session Card */}
