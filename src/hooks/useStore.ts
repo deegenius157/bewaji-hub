@@ -123,17 +123,23 @@ function mapSaleRow(row: any, productMap: Map<string, Product>): SaleRecord {
   });
 
   const grandTotal = Number(
-    row.grand_total ?? row.total_amount ?? items.reduce((s, i) => s + i.line_total, 0)
+    row.total_amount ?? row.grand_total ?? items.reduce((s, i) => s + i.line_total, 0)
   );
   const amountPaid = Number(row.amount_paid ?? 0);
-  const balanceDue = Number(
-    row.balance_due ?? Math.max(0, grandTotal - amountPaid)
-  );
+  const balanceDue = Math.max(0, grandTotal - amountPaid);
 
   const rawReceipt = String(row.receipt_no ?? row.id ?? '');
   const receiptNo = rawReceipt.startsWith('BH-')
     ? `ZB-${rawReceipt.slice(3)}`
     : rawReceipt;
+
+  const rawMethod = String(row.payment_method ?? 'cash').toLowerCase();
+  const displayMethod: PaymentMethod =
+    rawMethod === 'transfer'
+      ? 'Transfer'
+      : rawMethod === 'credit'
+      ? 'Credit'
+      : 'Cash';
 
   return {
     id: String(row.id),
@@ -144,7 +150,7 @@ function mapSaleRow(row: any, productMap: Map<string, Product>): SaleRecord {
     ),
     items,
     grand_total: grandTotal,
-    payment_method: (row.payment_method as PaymentMethod) ?? 'Cash',
+    payment_method: displayMethod,
     amount_paid: amountPaid,
     balance_due: balanceDue,
     created_at: String(row.created_at ?? new Date().toISOString()),
@@ -221,12 +227,55 @@ export function useStore(enabled: boolean) {
       const products = (productsRes.data ?? []).map((r, i) => mapProductRow(r, i));
       const productMap = new Map(products.map((p) => [p.id, p]));
 
-      const retailers = (retailersRes.data ?? []).map(mapRetailerRow);
-      const retailerMap = new Map(retailers.map((r) => [r.id, r]));
+      const rawRetailers = (retailersRes.data ?? []).map(mapRetailerRow);
+      const rawRetailerMap = new Map(rawRetailers.map((r) => [r.id, r]));
 
       const sales = sortByNewest(
         (salesRes.data ?? []).map((s) => mapSaleRow(s, productMap))
       );
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const debtPayments: DebtPaymentRecord[] = (paymentsRes.data ?? []).map((p: any) => {
+        const joinedRet = Array.isArray(p.retailers) ? p.retailers[0] : p.retailers;
+        const ret = rawRetailerMap.get(String(p.retailer_id));
+        return {
+          id: String(p.id),
+          retailer_id: String(p.retailer_id ?? ''),
+          retailer_name: String(
+            joinedRet?.name ?? ret?.name ?? p.retailer_name ?? 'Retailer'
+          ),
+          amount: Number(p.amount ?? 0),
+          payment_method:
+            String(p.payment_method ?? '').toLowerCase() === 'cash'
+              ? 'Cash'
+              : 'Transfer',
+          note: p.note ? String(p.note) : undefined,
+          created_at: String(p.created_at ?? new Date().toISOString()),
+        };
+      });
+
+      const retailers: Retailer[] = rawRetailers.map((r) => {
+        const retailerSales = sales.filter((s) => s.retailer_id === r.id);
+        const ordersCount = retailerSales.length;
+        const totalPurchased = retailerSales.reduce(
+          (sum, s) => sum + Number(s.grand_total || 0),
+          0
+        );
+        const salesBalance = retailerSales.reduce(
+          (sum, s) => sum + Math.max(0, Number(s.grand_total || 0) - Number(s.amount_paid || 0)),
+          0
+        );
+        const repaymentsTotal = debtPayments
+          .filter((dp) => dp.retailer_id === r.id)
+          .reduce((sum, dp) => sum + Number(dp.amount || 0), 0);
+
+        return {
+          ...r,
+          orders_count: ordersCount,
+          total_purchased: totalPurchased,
+          total_owed: Math.max(0, salesBalance - repaymentsTotal),
+        };
+      });
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const restockLogs: RestockRecord[] = (movementsRes.data ?? []).map((m: any) => {
@@ -252,23 +301,6 @@ export function useStore(enabled: boolean) {
               (m.created_at ? String(m.created_at).slice(0, 10) : getTodayDateInput())
           ),
           created_at: String(m.created_at ?? new Date().toISOString()),
-        };
-      });
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const debtPayments: DebtPaymentRecord[] = (paymentsRes.data ?? []).map((p: any) => {
-        const joinedRet = Array.isArray(p.retailers) ? p.retailers[0] : p.retailers;
-        const ret = retailerMap.get(String(p.retailer_id));
-        return {
-          id: String(p.id),
-          retailer_id: String(p.retailer_id ?? ''),
-          retailer_name: String(
-            joinedRet?.name ?? ret?.name ?? p.retailer_name ?? 'Retailer'
-          ),
-          amount: Number(p.amount ?? 0),
-          payment_method: p.payment_method === 'Cash' ? 'Cash' : 'Transfer',
-          note: p.note ? String(p.note) : undefined,
-          created_at: String(p.created_at ?? new Date().toISOString()),
         };
       });
 
@@ -487,16 +519,27 @@ export function useStore(enabled: boolean) {
       }
 
       const customerName = isWalkIn ? WALK_IN_RETAILER_NAME : retailer!.name;
+      const rawPaymentMethod = String(input.payment_method ?? 'cash')
+        .trim()
+        .toLowerCase();
+      const normalizedPaymentMethod: 'cash' | 'transfer' | 'credit' =
+        rawPaymentMethod === 'transfer'
+          ? 'transfer'
+          : rawPaymentMethod === 'credit'
+          ? 'credit'
+          : 'cash';
 
       try {
         const { data: rpcData, error } = await supabase.rpc('create_sale', {
           p_retailer_id: isWalkIn ? null : retailer!.id,
           p_customer_name: customerName,
-          p_payment_method: input.payment_method,
+          p_payment_method: normalizedPaymentMethod,
           p_amount_paid: amountPaid,
           p_items: rpcItems,
           p_notes:
-            input.payment_method === 'Credit' && amountPaid > 0 && input.deposit_channel
+            normalizedPaymentMethod === 'credit' &&
+            amountPaid > 0 &&
+            input.deposit_channel
               ? `Deposit via ${input.deposit_channel}`
               : null,
         });
