@@ -230,14 +230,13 @@ export function useStore(enabled: boolean) {
       const rawRetailers = (retailersRes.data ?? []).map(mapRetailerRow);
       const rawRetailerMap = new Map(rawRetailers.map((r) => [r.id, r]));
 
-      const sales = sortByNewest(
-        (salesRes.data ?? []).map((s) => mapSaleRow(s, productMap))
-      );
+      const rawSales = (salesRes.data ?? []).map((s) => mapSaleRow(s, productMap));
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const debtPayments: DebtPaymentRecord[] = (paymentsRes.data ?? []).map((p: any) => {
         const joinedRet = Array.isArray(p.retailers) ? p.retailers[0] : p.retailers;
         const ret = rawRetailerMap.get(String(p.retailer_id));
+        const rawMethod = String(p.method ?? p.payment_method ?? '').toLowerCase();
         return {
           id: String(p.id),
           retailer_id: String(p.retailer_id ?? ''),
@@ -245,14 +244,44 @@ export function useStore(enabled: boolean) {
             joinedRet?.name ?? ret?.name ?? p.retailer_name ?? 'Retailer'
           ),
           amount: Number(p.amount ?? 0),
-          payment_method:
-            String(p.payment_method ?? '').toLowerCase() === 'cash'
-              ? 'Cash'
-              : 'Transfer',
+          payment_method: rawMethod === 'cash' ? 'Cash' : 'Transfer',
           note: p.note ? String(p.note) : undefined,
           created_at: String(p.created_at ?? new Date().toISOString()),
         };
       });
+
+      // Allocate each retailer's repayments FIFO (oldest unpaid credit sale first)
+      // so sale.balance_due reflects remaining unpaid balance across Sales History, receipts, and CSV export.
+      const remainingRepaymentByRetailer = new Map<string, number>();
+      for (const dp of debtPayments) {
+        remainingRepaymentByRetailer.set(
+          dp.retailer_id,
+          (remainingRepaymentByRetailer.get(dp.retailer_id) ?? 0) +
+            Number(dp.amount || 0)
+        );
+      }
+
+      const oldestFirstSales = [...rawSales].sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      );
+      const salesWithAllocatedBalances = oldestFirstSales.map((s) => {
+        const initialUnpaid = Math.max(
+          0,
+          Number(s.grand_total || 0) - Number(s.amount_paid || 0)
+        );
+        if (initialUnpaid <= 0) {
+          return { ...s, balance_due: 0 };
+        }
+        const avail = remainingRepaymentByRetailer.get(s.retailer_id) ?? 0;
+        const applied = Math.min(initialUnpaid, avail);
+        remainingRepaymentByRetailer.set(s.retailer_id, avail - applied);
+        return {
+          ...s,
+          balance_due: Math.max(0, initialUnpaid - applied),
+        };
+      });
+      const sales = sortByNewest(salesWithAllocatedBalances);
 
       const retailers: Retailer[] = rawRetailers.map((r) => {
         const retailerSales = sales.filter((s) => s.retailer_id === r.id);
@@ -619,7 +648,7 @@ export function useStore(enabled: boolean) {
         const { error } = await supabase.from('payments').insert({
           retailer_id: retailer.id,
           amount: amt,
-          payment_method: input.payment_method,
+          method: input.payment_method === 'Cash' ? 'cash' : 'transfer',
           note: input.note?.trim() || null,
         });
 
