@@ -234,11 +234,42 @@ export function App() {
                     }
                     return res;
                   }}
+                  onDeleteProduct={async (id) => {
+                    const target = store.products.find((p) => p.id === id);
+                    const res = await store.deleteProduct(id);
+                    if (res.ok) {
+                      showToast(
+                        `Deleted ${target?.name ?? 'product'} from inventory.`
+                      );
+                    } else {
+                      showToast(
+                        res.error ??
+                          'This product has past sales and cannot be deleted.',
+                        'error'
+                      );
+                    }
+                    return res;
+                  }}
                 />
               )}
 
               {activeTab === 'sales-history' && (
-                <SalesHistoryView sales={store.sales} products={store.products} />
+                <SalesHistoryView
+                  sales={store.sales}
+                  products={store.products}
+                  onCancelSale={async (saleId) => {
+                    const target = store.sales.find((s) => s.id === saleId);
+                    const res = await store.cancelSale(saleId);
+                    if (res.ok) {
+                      showToast(
+                        `Sale ${target?.receipt_no ?? ''} cancelled and stock restored.`
+                      );
+                    } else {
+                      showToast(res.error ?? 'Could not cancel sale.', 'error');
+                    }
+                    return res;
+                  }}
+                />
               )}
 
               {activeTab === 'settings' && (

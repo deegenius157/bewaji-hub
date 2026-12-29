@@ -754,6 +754,107 @@ export function useStore(enabled: boolean) {
     [refresh, state.retailers]
   );
 
+  const deleteProduct = useCallback(
+    async (id: string): Promise<MutationResult> => {
+      try {
+        const { error } = await supabase.from('products').delete().eq('id', id);
+        if (error) {
+          const msg = (error.message || '').toLowerCase();
+          if (
+            error.code === '23503' ||
+            msg.includes('foreign key') ||
+            msg.includes('violates') ||
+            msg.includes('sale_items') ||
+            msg.includes('referenced')
+          ) {
+            return {
+              ok: false,
+              error: 'This product has past sales and cannot be deleted.',
+            };
+          }
+          return { ok: false, error: error.message || 'Could not delete product.' };
+        }
+        await refresh();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Could not delete product.',
+        };
+      }
+    },
+    [refresh]
+  );
+
+  const cancelSale = useCallback(
+    async (saleId: string): Promise<MutationResult> => {
+      try {
+        // Load the sale items before deleting so we know exact quantities to restore
+        const { data: itemsData, error: fetchError } = await supabase
+          .from('sale_items')
+          .select('product_id, quantity')
+          .eq('sale_id', saleId);
+
+        if (fetchError) {
+          return { ok: false, error: fetchError.message };
+        }
+
+        const itemsToRestore = (itemsData ?? []).map((item) => ({
+          product_id: String(item.product_id),
+          quantity: Math.max(0, Number(item.quantity ?? 0)),
+        }));
+
+        // Delete line items first, then the sale record itself
+        // (Only restore stock after deletes succeed so stock is never double-restored.)
+        const { error: deleteItemsError } = await supabase
+          .from('sale_items')
+          .delete()
+          .eq('sale_id', saleId);
+
+        if (deleteItemsError) {
+          return { ok: false, error: deleteItemsError.message };
+        }
+
+        const { error: deleteSaleError } = await supabase
+          .from('sales')
+          .delete()
+          .eq('id', saleId);
+
+        if (deleteSaleError) {
+          return { ok: false, error: deleteSaleError.message };
+        }
+
+        // Restore stock back to both `current_stock` and `quantity` for each sold item
+        await Promise.all(
+          itemsToRestore.map(async (item) => {
+            if (!item.product_id || item.quantity <= 0) return;
+            const { data: prodRow } = await supabase
+              .from('products')
+              .select('current_stock, quantity')
+              .eq('id', item.product_id)
+              .single();
+            if (!prodRow) return;
+            const current = Number(prodRow.current_stock ?? prodRow.quantity ?? 0);
+            const restored = current + item.quantity;
+            await supabase
+              .from('products')
+              .update({ current_stock: restored, quantity: restored })
+              .eq('id', item.product_id);
+          })
+        );
+
+        await refresh();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Could not cancel sale.',
+        };
+      }
+    },
+    [refresh]
+  );
+
   const metrics = useMemo(() => {
     const totalRevenue = state.sales.reduce((sum, s) => sum + s.grand_total, 0);
     const ordersCount = state.sales.length;
@@ -903,9 +1004,11 @@ export function useStore(enabled: boolean) {
     refresh,
     addProduct,
     updateProduct,
+    deleteProduct,
     restockProduct,
     addRetailer,
     recordSale,
+    cancelSale,
     recordDebtPayment,
   };
 }

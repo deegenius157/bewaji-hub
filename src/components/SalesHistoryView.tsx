@@ -1,6 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Calendar, Download, Receipt, Search } from 'lucide-react';
+import {
+  AlertCircle,
+  Ban,
+  Calendar,
+  Download,
+  Loader2,
+  Receipt,
+  Search,
+} from 'lucide-react';
 import type { Product, SaleRecord } from '../types';
+import type { MutationResult } from '../hooks/useStore';
 import {
   buildProductUnitMap,
   exportSalesCSV,
@@ -14,6 +23,7 @@ import { ReceiptModal } from './ReceiptModal';
 interface SalesHistoryViewProps {
   sales: SaleRecord[];
   products: Product[];
+  onCancelSale: (saleId: string) => Promise<MutationResult>;
 }
 
 const DATE_PRESETS: Array<{ id: DateRangePreset; label: string }> = [
@@ -24,12 +34,36 @@ const DATE_PRESETS: Array<{ id: DateRangePreset; label: string }> = [
   { id: 'custom', label: 'Custom Date' },
 ];
 
-export function SalesHistoryView({ sales, products }: SalesHistoryViewProps) {
+export function SalesHistoryView({
+  sales,
+  products,
+  onCancelSale,
+}: SalesHistoryViewProps) {
   const [preset, setPreset] = useState<DateRangePreset>('all');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [query, setQuery] = useState('');
   const [selectedSale, setSelectedSale] = useState<SaleRecord | null>(null);
+
+  const [cancelTarget, setCancelTarget] = useState<SaleRecord | null>(null);
+  const [cancellingSale, setCancellingSale] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+
+  const handleConfirmCancel = async () => {
+    if (!cancelTarget) return;
+    setCancellingSale(true);
+    setCancelError('');
+    try {
+      const res = await onCancelSale(cancelTarget.id);
+      if (!res.ok) {
+        setCancelError(res.error ?? 'Could not cancel sale.');
+        return;
+      }
+      setCancelTarget(null);
+    } finally {
+      setCancellingSale(false);
+    }
+  };
 
   const productUnitMap = useMemo(() => buildProductUnitMap(products), [products]);
 
@@ -260,14 +294,27 @@ export function SalesHistoryView({ sales, products }: SalesHistoryViewProps) {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedSale(sale)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold text-slate-800 ring-1 ring-slate-200 transition hover:bg-blue-50 hover:text-[#2563EB] hover:ring-blue-200"
-                >
-                  <Receipt className="h-3.5 w-3.5" />
-                  <span>Receipt</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSale(sale)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold text-slate-800 ring-1 ring-slate-200 transition hover:bg-blue-50 hover:text-[#2563EB] hover:ring-blue-200"
+                  >
+                    <Receipt className="h-3.5 w-3.5" />
+                    <span>Receipt</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCancelError('');
+                      setCancelTarget(sale);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200 transition hover:bg-rose-50"
+                  >
+                    <Ban className="h-3.5 w-3.5" />
+                    <span>Cancel Sale</span>
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -286,6 +333,63 @@ export function SalesHistoryView({ sales, products }: SalesHistoryViewProps) {
           products={products}
           onClose={() => setSelectedSale(null)}
         />
+      )}
+
+      {/* CANCEL SALE CONFIRMATION MODAL */}
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+            onClick={() => {
+              if (!cancellingSale) setCancelTarget(null);
+            }}
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+              <Ban className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-base font-extrabold text-[#111315]">
+              Cancel sale {cancelTarget.receipt_no}?
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              Stock will be added back and any balance owed for this sale will be
+              removed.
+            </p>
+
+            {cancelError && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{cancelError}</span>
+              </div>
+            )}
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={cancellingSale}
+                onClick={() => setCancelTarget(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Keep Sale
+              </button>
+              <button
+                type="button"
+                disabled={cancellingSale}
+                onClick={() => void handleConfirmCancel()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {cancellingSale ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Cancelling...</span>
+                  </>
+                ) : (
+                  <span>Cancel Sale</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

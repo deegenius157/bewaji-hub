@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Edit3,
+  Loader2,
   Package,
   PackagePlus,
   Plus,
   Search,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { Product, ProductCategory, ProductUnit } from '../types';
@@ -36,6 +39,7 @@ interface InventoryViewProps {
     addPieces: number,
     meta?: { supplier_name?: string; amount_paid?: number; date?: string }
   ) => Promise<MutationResult>;
+  onDeleteProduct: (id: string) => Promise<MutationResult>;
 }
 
 const CATEGORIES: ProductCategory[] = [
@@ -88,6 +92,7 @@ export function InventoryView({
   onAddProduct,
   onUpdateProduct,
   onRestockProduct,
+  onDeleteProduct,
 }: InventoryViewProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>(
     initialFilter === 'in_stock' ||
@@ -109,6 +114,28 @@ export function InventoryView({
   const [restockAmountPaid, setRestockAmountPaid] = useState('');
   const [restockDate, setRestockDate] = useState(getTodayDateInput);
   const [savingRestock, setSavingRestock] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletingProduct(true);
+    setDeleteError('');
+    try {
+      const res = await onDeleteProduct(deleteTarget.id);
+      if (!res.ok) {
+        setDeleteError(
+          res.error ?? 'This product has past sales and cannot be deleted.'
+        );
+        return;
+      }
+      setDeleteTarget(null);
+    } finally {
+      setDeletingProduct(false);
+    }
+  };
 
   const openRestockModal = (product: Product) => {
     setRestockTarget(product);
@@ -471,6 +498,18 @@ export function InventoryView({
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteError('');
+                            setDeleteTarget(p);
+                          }}
+                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                          title="Delete product"
+                          aria-label={`Delete ${p.name}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -552,6 +591,17 @@ export function InventoryView({
                       className="rounded-xl bg-[#111315] px-3 py-1.5 text-xs font-bold text-white"
                     >
                       Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError('');
+                        setDeleteTarget(p);
+                      }}
+                      className="rounded-xl bg-white p-1.5 text-slate-500 ring-1 ring-slate-200 hover:bg-rose-50 hover:text-rose-600"
+                      aria-label={`Delete ${p.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -889,6 +939,62 @@ export function InventoryView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE PRODUCT CONFIRMATION MODAL */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+            onClick={() => {
+              if (!deletingProduct) setDeleteTarget(null);
+            }}
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-base font-extrabold text-[#111315]">
+              Delete {deleteTarget.name}?
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              This cannot be undone.
+            </p>
+
+            {deleteError && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingProduct}
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingProduct}
+                onClick={() => void handleConfirmDelete()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deletingProduct ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <span>Delete Product</span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
