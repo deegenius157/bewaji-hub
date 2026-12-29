@@ -31,7 +31,7 @@ const NAV_ITEMS: Array<{
   { id: 'inventory', label: 'Inventory', shortLabel: 'Stock', icon: Package },
   { id: 'record-sale', label: 'Record Sale', shortLabel: 'Sell', icon: ShoppingCart },
   { id: 'sales-history', label: 'Sales History', shortLabel: 'History', icon: History },
-  { id: 'retailers', label: 'Retailers & Debts', shortLabel: 'Retailers', icon: Users },
+  { id: 'retailers', label: 'Wholesalers & Debts', shortLabel: 'Wholesalers', icon: Users },
 ];
 
 export function Sidebar({
@@ -131,14 +131,14 @@ export function Sidebar({
             Zaib Counter
           </div>
           <p className="mt-1 text-xs leading-relaxed text-blue-100/90">
-            Bill cartons, packs &amp; bags with instant stock deduction and credit tracking.
+            Bill cartons, packs &amp; bags in seconds. Stock updates automatically.
           </p>
           <button
             type="button"
             onClick={() => handleNav('record-sale')}
             className="mt-3.5 w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#1D4ED8] transition hover:bg-blue-50 active:scale-[0.98]"
           >
-            + New Wholesale Sale
+            + New Sale
           </button>
         </div>
       </div>
@@ -171,7 +171,7 @@ export function Sidebar({
           <span>Sign Out</span>
         </button>
         <div className="pt-1 px-3 text-[10px] font-medium text-zinc-600">
-          Live • Synced with Supabase
+          Synced live
         </div>
       </div>
     </div>

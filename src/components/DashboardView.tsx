@@ -140,7 +140,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
               <h2 className="text-sm font-bold text-[#111315]">Sales Revenue</h2>
             </div>
             <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-              Live Ledger
+              Live
             </span>
           </div>
 
@@ -155,7 +155,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                   {formatNGN(metrics.totalRevenue)}
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                  Total wholesale revenue across recorded sales.
+                  Total sales recorded so far.
                 </p>
               </div>
               <div className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
@@ -290,7 +290,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-100/90">
-                  Inventory Valuation
+                  Total Stock Value
                 </div>
                 <div className="mt-1.5 text-2xl font-extrabold tracking-tight tabular-nums sm:text-[28px]">
                   {formatNGN(metrics.inventoryValuation)}
@@ -313,7 +313,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
               </svg>
             </div>
             <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-blue-100">
-              <span>Live stock value (cartons, packs &amp; bags)</span>
+              <span>Value of all stock on hand</span>
               <button
                 type="button"
                 onClick={() => onNavigate('inventory')}
@@ -374,7 +374,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                 {formatCompactNGN(metrics.totalRetailerDebt)}
               </span>
               <span className="mt-1.5 text-[11px] font-semibold leading-tight text-slate-600">
-                Retailer Debt
+                Amount Owed
               </span>
             </button>
           </div>
@@ -395,7 +395,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                 <div>
                   <h2 className="text-sm font-bold text-[#111315]">Payment Breakdown</h2>
                   <p className="text-[11px] font-medium text-slate-500">
-                    Cash, Transfer &amp; Outstanding Credit Split
+                    Cash, transfer, and unpaid credit
                   </p>
                 </div>
               </div>
@@ -584,20 +584,20 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
           </div>
         </div>
 
-        {/* Right Column: Top Retailers Card (mirrors Retail-X Top Market Demand) */}
+        {/* Right Column: Top Wholesalers Card */}
         <div className="flex flex-col justify-between rounded-3xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)] xl:col-span-7">
           <div>
             {/* Header + Filter Pills */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="h-4 w-1 rounded-full bg-[#2563EB]" />
-                <h2 className="text-sm font-bold text-[#111315]">Top Retailers</h2>
+                <h2 className="text-sm font-bold text-[#111315]">Top Wholesalers</h2>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { id: 'all', label: 'All Retailers' },
+                    { id: 'all', label: 'All' },
                     { id: 'top', label: 'Top Buyers' },
                     { id: 'owing', label: `Owing (${metrics.owingRetailersCount})` },
                   ] as const
@@ -643,8 +643,8 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                     </div>
                     <div className="text-[11px] font-medium text-slate-500">
                       {retailerFilter === 'owing'
-                        ? 'Highest outstanding balance'
-                        : 'Highest wholesale buyer'}{' '}
+                        ? 'Owes the most'
+                        : 'Buys the most'}{' '}
                       • {spotlightRetailer.orders_count}{' '}
                       {spotlightRetailer.orders_count === 1 ? 'order' : 'orders'}
                     </div>
@@ -705,16 +705,16 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
               </div>
             ) : (
               <div className="mt-6 rounded-2xl border border-dashed border-slate-200 py-10 text-center text-xs font-medium text-slate-500">
-                No retailers currently owe a balance — all accounts settled!
+                Nobody owes money right now.
               </div>
             )}
           </div>
 
-          {/* Ranked Retailer Ledger Table */}
+          {/* Ranked Wholesaler List */}
           <div className="mt-6 border-t border-slate-100 pt-4">
             <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              <span>Retailer Account</span>
-              <span>Volume &amp; Debt Status</span>
+              <span>Wholesaler</span>
+              <span>Total Bought &amp; Balance</span>
             </div>
             <div className="divide-y divide-slate-100">
               {displayedRetailers.slice(0, 5).map((r) => (
@@ -727,7 +727,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                       {r.name}
                     </div>
                     <div className="text-[11px] font-medium text-slate-500">
-                      {r.location ?? r.phone ?? 'Wholesale Customer'} • {r.orders_count}{' '}
+                      {r.location ?? r.phone ?? 'Wholesaler'} • {r.orders_count}{' '}
                       {r.orders_count === 1 ? 'order' : 'orders'}
                     </div>
                   </div>
@@ -748,7 +748,7 @@ export function DashboardView({ metrics, sales, onNavigate }: DashboardViewProps
                       </button>
                     ) : (
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                        Settled
+                        Paid Up
                       </span>
                     )}
                   </div>

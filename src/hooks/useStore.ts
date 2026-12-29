@@ -548,7 +548,7 @@ export function useStore(enabled: boolean) {
         ? null
         : state.retailers.find((r) => r.id === input.retailer_id);
       if (!isWalkIn && !retailer) {
-        return { ok: false, error: 'Please select a retailer or Walk-in Customer.' };
+        return { ok: false, error: 'Please pick a wholesaler or Walk-in Customer.' };
       }
       if (!input.items.length) {
         return { ok: false, error: 'Add at least one product to record a sale.' };
@@ -600,7 +600,7 @@ export function useStore(enabled: boolean) {
         return {
           ok: false,
           error:
-            'Credit sales and balances owed require a saved retailer. Pay in full or select/add a retailer.',
+            'Walk-in customers must pay in full. Pick or add a wholesaler to allow credit.',
         };
       }
 
@@ -721,7 +721,7 @@ export function useStore(enabled: boolean) {
       note?: string;
     }): Promise<MutationResult> => {
       const retailer = state.retailers.find((r) => r.id === input.retailer_id);
-      if (!retailer) return { ok: false, error: 'Retailer not found.' };
+      if (!retailer) return { ok: false, error: 'Wholesaler not found.' };
       const amt = Math.round(input.amount);
       if (amt <= 0) return { ok: false, error: 'Enter an amount greater than ₦0.' };
       if (amt > retailer.total_owed) {

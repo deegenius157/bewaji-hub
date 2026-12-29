@@ -510,7 +510,7 @@ export function RecordSaleView({
                   1
                 </span>
                 <h2 className="text-sm font-bold text-[#111315]">
-                  Select Retailer / Customer
+                  Choose Customer
                 </h2>
               </div>
               <button
@@ -519,21 +519,21 @@ export function RecordSaleView({
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] transition hover:border-blue-200 hover:bg-blue-50"
               >
                 <UserPlus className="h-3.5 w-3.5" />
-                <span>{quickAddOpen ? 'Cancel Quick Add' : '+ Quick-Add Retailer'}</span>
+                <span>{quickAddOpen ? 'Cancel' : '+ New Wholesaler'}</span>
               </button>
             </div>
 
             {quickAddOpen ? (
               <div className="mt-4 rounded-2xl border border-blue-200 bg-blue-50/40 p-4">
                 <div className="text-xs font-bold text-blue-950">
-                  Quick-Add New Wholesale Retailer
+                  Add New Wholesaler
                 </div>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <input
                     type="text"
                     value={newRetailerName}
                     onChange={(e) => setNewRetailerName(e.target.value)}
-                    placeholder="Shop / Retailer Name *"
+                    placeholder="Wholesaler / Shop Name *"
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold focus:border-[#2563EB] focus:outline-none"
                   />
                   <input
@@ -558,7 +558,7 @@ export function RecordSaleView({
                     disabled={!newRetailerName.trim() || addingRetailer}
                     className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1D4ED8] disabled:opacity-40"
                   >
-                    {addingRetailer ? 'Saving...' : 'Save & Select Retailer'}
+                    {addingRetailer ? 'Saving...' : 'Save & Select'}
                   </button>
                 </div>
               </div>
@@ -574,12 +574,12 @@ export function RecordSaleView({
                     className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-[#111315] transition focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/10"
                   >
                     <option value={WALK_IN_RETAILER_ID}>
-                      {WALK_IN_RETAILER_NAME} — Pay in full
+                      {WALK_IN_RETAILER_NAME} (Pay in full)
                     </option>
                     {retailers.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.name}
-                        {r.total_owed > 0 ? ` — Owes ${formatNGN(r.total_owed)}` : ' — Settled'}
+                        {r.total_owed > 0 ? ` — Owes ${formatNGN(r.total_owed)}` : ' — Paid Up'}
                       </option>
                     ))}
                   </select>
@@ -589,14 +589,14 @@ export function RecordSaleView({
                   <div className="flex items-center justify-between rounded-2xl bg-[#F4F5F7] px-4 py-2.5 sm:col-span-5">
                     <div>
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Account Type
+                        Customer Type
                       </div>
                       <div className="text-sm font-extrabold text-emerald-700">
-                        Walk-in (Instant Sale)
+                        Walk-in Customer
                       </div>
                     </div>
                     <span className="text-[11px] font-medium text-slate-500">
-                      Full payment only
+                      No credit allowed
                     </span>
                   </div>
                 ) : (
@@ -604,7 +604,7 @@ export function RecordSaleView({
                     <div className="flex items-center justify-between rounded-2xl bg-[#F4F5F7] px-4 py-2.5 sm:col-span-5">
                       <div>
                         <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                          Current Balance Owed
+                          Balance Owed
                         </div>
                         <div
                           className={`text-sm font-extrabold tabular-nums ${
@@ -615,7 +615,7 @@ export function RecordSaleView({
                         >
                           {selectedRetailer.total_owed > 0
                             ? formatNGN(selectedRetailer.total_owed)
-                            : '₦0 (Settled)'}
+                            : '₦0 (Paid Up)'}
                         </div>
                       </div>
                       <span className="text-[11px] font-medium text-slate-500">
@@ -636,7 +636,7 @@ export function RecordSaleView({
                   2
                 </span>
                 <h2 className="text-sm font-bold text-[#111315]">
-                  Wholesale Order Items (Cartons, Packs &amp; Bags)
+                  Order Items
                 </h2>
               </div>
               <button
@@ -645,7 +645,7 @@ export function RecordSaleView({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-800 transition hover:bg-slate-200/80"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Add Product Row</span>
+                <span>Add Item</span>
               </button>
             </div>
 
@@ -765,7 +765,7 @@ export function RecordSaleView({
                 3
               </span>
               <h2 className="text-sm font-bold text-[#111315]">
-                Payment &amp; Part-Payment
+                Payment
               </h2>
             </div>
 
@@ -933,11 +933,11 @@ export function RecordSaleView({
               <p className="mt-1 text-[11px] font-medium text-slate-600">
                 {balanceDue > 0
                   ? isWalkIn
-                    ? 'Walk-in sales must be paid in full. Select or quick-add a saved retailer to record credit.'
+                    ? 'Walk-in customers must pay in full. Pick or add a wholesaler to allow credit.'
                     : `${formatNGN(balanceDue)} will be added to ${
-                        selectedRetailer?.name ?? 'retailer'
-                      }'s credit balance.`
-                  : 'Paid in full — no debt added.'}
+                        selectedRetailer?.name ?? 'this wholesaler'
+                      }'s balance.`
+                  : 'Paid in full — nothing owed.'}
               </p>
             </div>
 
@@ -967,7 +967,7 @@ export function RecordSaleView({
               ) : (
                 <>
                   <ShoppingCart className="h-4.5 w-4.5" />
-                  <span>Complete Sale &amp; Deduct Stock</span>
+                  <span>Complete Sale</span>
                 </>
               )}
             </button>

@@ -14,28 +14,28 @@ interface TopHeaderProps {
 
 const PAGE_TITLES: Record<NavTab, { title: string; subtitle: string }> = {
   dashboard: {
-    title: 'My Dashboard',
-    subtitle: 'Zaib live wholesale stock, revenue & retailer credit overview',
+    title: 'Dashboard',
+    subtitle: 'Sales, stock, and customer balances at a glance',
   },
   inventory: {
     title: 'Inventory',
-    subtitle: 'Manage cartons, packs & bags, wholesale prices & reorder levels',
+    subtitle: 'Manage products, stock counts, and prices',
   },
   'record-sale': {
     title: 'Record Sale',
-    subtitle: 'Wholesale counter billing with live stock deduction & part-payments',
+    subtitle: 'Create a sale and update stock automatically',
   },
   'sales-history': {
     title: 'Sales History',
-    subtitle: 'Browse receipts newest first, filter by date & export CSV',
+    subtitle: 'View past receipts, filter by date, and export',
   },
   retailers: {
-    title: 'Retailers & Debts',
-    subtitle: 'Track top wholesale buyers, credit balances & repayments',
+    title: 'Wholesalers & Debts',
+    subtitle: 'Track regular buyers, balances owed, and payments',
   },
   settings: {
     title: 'Settings & Logs',
-    subtitle: 'Review supplier restock history and manage local browser data',
+    subtitle: 'View restock logs, change password, or sign out',
   },
 };
 

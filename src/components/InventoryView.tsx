@@ -284,7 +284,7 @@ export function InventoryView({
             {formatNGN(counts.totalValue)}
           </div>
           <div className="mt-1 text-[11px] text-blue-100/90">
-            Across {counts.all} wholesale SKUs
+            Across {counts.all} products
           </div>
         </div>
 
@@ -303,7 +303,7 @@ export function InventoryView({
           <div className="mt-2 text-2xl font-extrabold text-[#111315] tabular-nums">
             {counts.in_stock}
           </div>
-          <div className="text-[11px] font-medium text-slate-500">Above reorder level</div>
+          <div className="text-[11px] font-medium text-slate-500">Good stock level</div>
         </button>
 
         <button
@@ -321,7 +321,7 @@ export function InventoryView({
           <div className="mt-2 text-2xl font-extrabold text-[#111315] tabular-nums">
             {counts.low_stock}
           </div>
-          <div className="text-[11px] font-medium text-slate-500">Needs restock soon</div>
+          <div className="text-[11px] font-medium text-slate-500">Running low</div>
         </button>
 
         <button
@@ -339,7 +339,7 @@ export function InventoryView({
           <div className="mt-2 text-2xl font-extrabold text-[#111315] tabular-nums">
             {counts.out_of_stock}
           </div>
-          <div className="text-[11px] font-medium text-slate-500">Zero units remaining</div>
+          <div className="text-[11px] font-medium text-slate-500">None left</div>
         </button>
       </div>
 
@@ -378,7 +378,7 @@ export function InventoryView({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Filter by name or SKU..."
+                placeholder="Search products..."
                 className="w-52 rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-[#2563EB] focus:bg-white focus:outline-none"
               />
             </div>
@@ -577,10 +577,10 @@ export function InventoryView({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-extrabold text-[#111315]">
-                  {editingProduct ? 'Edit Wholesale Product' : 'Add New Product'}
+                  {editingProduct ? 'Edit Product' : 'Add Product'}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Configure unit type (carton/pack/bag), quantity &amp; wholesale price in ₦.
+                  Set the unit, price, and current stock.
                 </p>
               </div>
               <button
@@ -635,7 +635,7 @@ export function InventoryView({
 
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
-                    SKU (Optional)
+                    Code / SKU (Optional)
                   </label>
                   <input
                     type="text"
@@ -668,7 +668,7 @@ export function InventoryView({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Wholesale Price (₦)
+                    Selling Price (₦)
                   </label>
                   <input
                     type="number"
@@ -697,7 +697,7 @@ export function InventoryView({
 
               <div className="rounded-2xl bg-[#F4F5F7] p-3.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Stock Quantity &amp; Reorder Alert
+                  Stock &amp; Low-Stock Alert
                 </div>
                 <div className="mt-2.5 grid grid-cols-2 gap-3">
                   <div>
@@ -714,7 +714,7 @@ export function InventoryView({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Reorder Level ({getUnitLabel(form.unit, 2)})
+                      Alert when at or below
                     </label>
                     <input
                       type="number"

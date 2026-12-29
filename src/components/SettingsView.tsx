@@ -134,7 +134,7 @@ export function SettingsView({
               Restock History ({sortedLogs.length})
             </h2>
             <p className="text-xs text-slate-500">
-              Logged supplier deliveries, quantities &amp; amounts paid
+              Recent stock deliveries and amounts paid
             </p>
           </div>
         </div>
@@ -350,9 +350,9 @@ export function SettingsView({
       <div className="rounded-3xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-[#111315]">Account Session</h2>
+            <h2 className="text-sm font-bold text-[#111315]">Account</h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              {userEmail ? `Signed in as ${userEmail}` : 'Authenticated Zaib staff session'}
+              {userEmail ? `Signed in as ${userEmail}` : 'Signed in to Zaib'}
             </p>
           </div>
           <button

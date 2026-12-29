@@ -69,7 +69,7 @@ export function SalesHistoryView({ sales, products }: SalesHistoryViewProps) {
           <div className="mt-1.5 text-2xl font-extrabold tabular-nums">
             {summary.count}
           </div>
-          <div className="mt-1 text-[11px] text-zinc-400">Sorted newest first</div>
+          <div className="mt-1 text-[11px] text-zinc-400">Newest first</div>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
@@ -80,7 +80,7 @@ export function SalesHistoryView({ sales, products }: SalesHistoryViewProps) {
             {formatNGN(summary.totalRevenue)}
           </div>
           <div className="mt-1 text-[11px] font-medium text-slate-500">
-            In selected range
+            For selected dates
           </div>
         </div>
 
@@ -266,7 +266,7 @@ export function SalesHistoryView({ sales, products }: SalesHistoryViewProps) {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold text-slate-800 ring-1 ring-slate-200 transition hover:bg-blue-50 hover:text-[#2563EB] hover:ring-blue-200"
                 >
                   <Receipt className="h-3.5 w-3.5" />
-                  <span>Receipt / Share</span>
+                  <span>Receipt</span>
                 </button>
               </div>
             </div>

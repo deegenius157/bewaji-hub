@@ -181,10 +181,10 @@ export function App() {
             <div className="flex flex-col items-center justify-center rounded-3xl border border-slate-200/75 bg-white py-24 text-center shadow-xs">
               <Loader2 className="h-7 w-7 animate-spin text-[#2563EB]" />
               <div className="mt-3 text-sm font-bold text-[#111315]">
-                Loading Zaib inventory &amp; sales...
+                Loading Zaib...
               </div>
               <div className="mt-1 text-xs text-slate-500">
-                Syncing live records from Supabase
+                Getting your latest stock and sales
               </div>
             </div>
           ) : (
@@ -257,9 +257,9 @@ export function App() {
                   onAddRetailer={async (r) => {
                     const res = await store.addRetailer(r);
                     if (res.ok && res.data) {
-                      showToast(`Retailer "${res.data.name}" added.`);
+                      showToast(`Added "${res.data.name}".`);
                     } else if (!res.ok) {
-                      showToast(res.error ?? 'Failed to add retailer.', 'error');
+                      showToast(res.error ?? 'Failed to add wholesaler.', 'error');
                     }
                     return res;
                   }}
@@ -287,18 +287,18 @@ export function App() {
                   onAddRetailer={async (r) => {
                     const res = await store.addRetailer(r);
                     if (res.ok && res.data) {
-                      showToast(`Added retailer "${res.data.name}".`);
+                      showToast(`Added wholesaler "${res.data.name}".`);
                     } else if (!res.ok) {
-                      showToast(res.error ?? 'Failed to add retailer.', 'error');
+                      showToast(res.error ?? 'Failed to add wholesaler.', 'error');
                     }
                     return res;
                   }}
                   onRecordDebtPayment={async (input) => {
                     const res = await store.recordDebtPayment(input);
                     if (res.ok) {
-                      showToast('Debt repayment recorded & dashboard updated.');
+                      showToast('Payment saved.');
                     } else {
-                      showToast(res.error ?? 'Failed to record repayment.', 'error');
+                      showToast(res.error ?? 'Failed to save payment.', 'error');
                     }
                     return res;
                   }}
