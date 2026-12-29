@@ -81,10 +81,10 @@ function mapProductRow(row: any, idx = 0): Product {
         : undefined,
     piece_price: 0,
     current_stock_pieces: Number(
-      row.quantity ??
+      row.current_stock ??
+        row.quantity ??
         row.stock_quantity ??
         row.stock_qty ??
-        row.current_stock ??
         row.stock ??
         0
     ),
@@ -370,6 +370,7 @@ export function useStore(enabled: boolean) {
   const addProduct = useCallback(
     async (input: Omit<Product, 'id'>): Promise<MutationResult<Product>> => {
       try {
+        const stockQty = Math.max(0, Math.floor(Number(input.current_stock_pieces) || 0));
         const { data, error } = await supabase
           .from('products')
           .insert({
@@ -379,7 +380,8 @@ export function useStore(enabled: boolean) {
             unit: input.unit ?? 'carton',
             selling_price: input.carton_price,
             cost_price: input.cost_price ?? null,
-            quantity: input.current_stock_pieces,
+            current_stock: stockQty,
+            quantity: stockQty,
             reorder_level:
               input.reorder_level_pieces > 0
                 ? input.reorder_level_pieces
@@ -416,8 +418,14 @@ export function useStore(enabled: boolean) {
         if (updates.carton_price !== undefined)
           payload.selling_price = updates.carton_price;
         if ('cost_price' in updates) payload.cost_price = updates.cost_price ?? null;
-        if (updates.current_stock_pieces !== undefined)
-          payload.quantity = updates.current_stock_pieces;
+        if (updates.current_stock_pieces !== undefined) {
+          const stockQty = Math.max(
+            0,
+            Math.floor(Number(updates.current_stock_pieces) || 0)
+          );
+          payload.current_stock = stockQty;
+          payload.quantity = stockQty;
+        }
         if (updates.reorder_level_pieces !== undefined)
           payload.reorder_level = updates.reorder_level_pieces;
 
@@ -444,6 +452,11 @@ export function useStore(enabled: boolean) {
       const qty = Math.floor(addUnits);
       if (qty <= 0) return { ok: false, error: 'Quantity must be greater than 0.' };
 
+      const prevProduct = state.products.find((p) => p.id === id);
+      const expectedStock = prevProduct
+        ? prevProduct.current_stock_pieces + qty
+        : undefined;
+
       try {
         const { error } = await supabase.rpc('restock_product', {
           p_product_id: id,
@@ -458,6 +471,33 @@ export function useStore(enabled: boolean) {
         });
 
         if (error) return { ok: false, error: error.message };
+
+        // Keep both `current_stock` and `quantity` in sync after the RPC runs
+        const { data: updatedRow } = await supabase
+          .from('products')
+          .select('current_stock, quantity')
+          .eq('id', id)
+          .single();
+
+        if (updatedRow) {
+          const cs = Number(updatedRow.current_stock ?? 0);
+          const q = Number(updatedRow.quantity ?? 0);
+          const syncedStock =
+            expectedStock !== undefined
+              ? cs === expectedStock
+                ? cs
+                : q === expectedStock
+                ? q
+                : expectedStock
+              : Math.max(cs, q);
+          if (cs !== syncedStock || q !== syncedStock) {
+            await supabase
+              .from('products')
+              .update({ current_stock: syncedStock, quantity: syncedStock })
+              .eq('id', id);
+          }
+        }
+
         await refresh();
         return { ok: true };
       } catch (err) {
@@ -467,7 +507,7 @@ export function useStore(enabled: boolean) {
         };
       }
     },
-    [refresh]
+    [refresh, state.products]
   );
 
   const addRetailer = useCallback(
@@ -593,6 +633,38 @@ export function useStore(enabled: boolean) {
         if (error) {
           return { ok: false, error: error.message };
         }
+
+        // Keep both `current_stock` and `quantity` in sync after sale deduction
+        await Promise.all(
+          Array.from(requestedByProduct.entries()).map(async ([productId, deducted]) => {
+            const prevProd = state.products.find((p) => p.id === productId);
+            const expectedAfterSale = prevProd
+              ? Math.max(0, prevProd.current_stock_pieces - deducted)
+              : undefined;
+            const { data: row } = await supabase
+              .from('products')
+              .select('current_stock, quantity')
+              .eq('id', productId)
+              .single();
+            if (!row) return;
+            const cs = Number(row.current_stock ?? 0);
+            const q = Number(row.quantity ?? 0);
+            const syncedStock =
+              expectedAfterSale !== undefined
+                ? cs === expectedAfterSale
+                  ? cs
+                  : q === expectedAfterSale
+                  ? q
+                  : expectedAfterSale
+                : Math.min(cs, q);
+            if (cs !== syncedStock || q !== syncedStock) {
+              await supabase
+                .from('products')
+                .update({ current_stock: syncedStock, quantity: syncedStock })
+                .eq('id', productId);
+            }
+          })
+        );
 
         // Fetch the newly created sale (with sale_items) so receipt_no (ZB-...) & totals are exact
         const createdSaleId =
